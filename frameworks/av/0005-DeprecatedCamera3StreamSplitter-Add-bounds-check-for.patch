@@ -1,7 +1,7 @@
 From 165dbb697365a1434405a86235fcb51f1aeaa46b Mon Sep 17 00:00:00 2001
 From: Duy Truong <duytruong@google.com>
 Date: Tue, 26 May 2026 01:07:39 -0700
-Subject: [PATCH 5/8] DeprecatedCamera3StreamSplitter: Add bounds check for
+Subject: [PATCH 05/12] DeprecatedCamera3StreamSplitter: Add bounds check for
  slot index
 
 In returnOutputBufferLocked, an app-supplied slot index was used to
@@ -60,5 +60,5 @@ index 7a7a2a9f52..d4852fb6bc 100644
      // back to the input includes all of the outputs' fences
      if (fence != nullptr && fence->isValid()) {
 -- 
-2.55.0
+2.56.0
 

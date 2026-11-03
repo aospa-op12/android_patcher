@@ -1,7 +1,7 @@
 From 5e51ea830a501c86c3d11c94c539f954b7d62d44 Mon Sep 17 00:00:00 2001
 From: Kyle Hsiao <kylehsiao@google.com>
 Date: Mon, 18 May 2026 11:51:11 +0000
-Subject: [PATCH 09/13] Fix Heap OOBW in nfa_t4tnfcee_store_rx_buf()
+Subject: [PATCH 09/17] Fix Heap OOBW in nfa_t4tnfcee_store_rx_buf()
 
 Implement bounds check in nfa_t4tnfcee_store_rx_buf to prevent heap
 out-of-bounds write when reading data from T4T NFCEE.
@@ -132,5 +132,5 @@ index e32d0e1..ed95bec 100644
        nfa_t4tnfcee_cb.rw_state = WAIT_READ_FILE;
        break;
 -- 
-2.55.0
+2.56.0
 

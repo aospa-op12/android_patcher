@@ -1,7 +1,7 @@
 From 0f99f106f8ace71010c7d623ccbdac3f10105dae Mon Sep 17 00:00:00 2001
 From: Venkatarama Avadhani <venkataramaa@google.com>
 Date: Wed, 20 May 2026 11:56:27 +0530
-Subject: [PATCH 2/8] Fix signed overflow in convertCleanApertureToRect
+Subject: [PATCH 02/12] Fix signed overflow in convertCleanApertureToRect
 
 In HeifCleanAperture.cpp:convertCleanApertureToRect(),
 centerX.getInt32() and centerY.getInt32() are added with clapW and
@@ -62,5 +62,5 @@ index 6a84ae3e1b..ef95896a38 100644
  
  using InvalidClapPropertyTest = ::testing::TestWithParam<InvalidClapPropertyParam>;
 -- 
-2.55.0
+2.56.0
 

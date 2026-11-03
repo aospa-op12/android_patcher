@@ -1,7 +1,7 @@
 From 6c278e3980f22d7a71188bae4b05b040c36dd109 Mon Sep 17 00:00:00 2001
 From: Kyle Hsiao <kylehsiao@google.com>
 Date: Mon, 11 May 2026 05:59:34 -0700
-Subject: [PATCH 10/13] Prevent buffer overflow on oversized HAL packets
+Subject: [PATCH 10/17] Prevent buffer overflow on oversized HAL packets
 
 Add a check in nfc_main_hal_read_cback to ensure that the incoming HAL data length does not exceed the capacity of the GKI buffer pool (NFC_NCI_POOL_ID). If an oversized packet is received, log an error and drop the packet to avoid potential buffer overflows.
 
@@ -45,5 +45,5 @@ index 36a6de2..779e9bd 100644
  #endif
      if (p_msg != nullptr) {
 -- 
-2.55.0
+2.56.0
 

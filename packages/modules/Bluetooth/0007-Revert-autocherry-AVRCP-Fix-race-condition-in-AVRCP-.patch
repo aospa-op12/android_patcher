@@ -1,7 +1,7 @@
 From dfd7acfef5048ccbb9727c707ed1f5ac62e74333 Mon Sep 17 00:00:00 2001
 From: Sean Du <do4suki@gmail.com>
 Date: Thu, 17 Sep 2026 16:40:22 +0800
-Subject: [PATCH 07/13] Revert "[autocherry] AVRCP: Fix race condition in AVRCP
+Subject: [PATCH 07/14] Revert "[autocherry] AVRCP: Fix race condition in AVRCP
  SendMediaUpdate am: e67dd4d9a5 am: e67dd4d9a5"
 
 This reverts commit a52974c14ca777b4d9e42707e113685a4cdbc6e3.

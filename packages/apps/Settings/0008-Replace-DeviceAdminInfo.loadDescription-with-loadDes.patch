@@ -1,7 +1,7 @@
 From 9f451c4435df1042a65e825195568c998f815bb5 Mon Sep 17 00:00:00 2001
 From: Gabriel Roman <gabrielroman@google.com>
 Date: Fri, 12 Jun 2026 10:45:58 -0700
-Subject: [PATCH 8/8] Replace DeviceAdminInfo.loadDescription() with
+Subject: [PATCH 08/10] Replace DeviceAdminInfo.loadDescription() with
  loadDescriptionSafe()
 
 The loadDescriptionSafe() truncates the description string to a safe
@@ -80,5 +80,5 @@ index 7392fb1376a..846a019c501 100644
          assertThat(item.getName()).isEqualTo(label);
          assertThat(item.getDescription()).isEqualTo(description);
 -- 
-2.55.0
+2.56.0
 

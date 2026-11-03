@@ -1,7 +1,7 @@
 From 094134add742459f1dbf8f6d0438e01cdf09d220 Mon Sep 17 00:00:00 2001
 From: Himanshu Gupta <himanshuz@google.com>
 Date: Tue, 5 May 2026 17:00:48 +0100
-Subject: [PATCH 17/51] Fix BAL bypass via getAppMarketActivityIntent
+Subject: [PATCH 17/94] Fix BAL bypass via getAppMarketActivityIntent
 
 LauncherAppsService.getAppMarketActivityIntent created a PendingIntent
 on behalf of the system server (UID 1000) due to cleared identity.

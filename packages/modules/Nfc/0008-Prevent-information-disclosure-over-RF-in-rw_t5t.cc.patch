@@ -1,7 +1,7 @@
 From dbf1c833f87b2132e978b7ea46cc02a189a136d4 Mon Sep 17 00:00:00 2001
 From: Kyle Hsiao <kylehsiao@google.com>
 Date: Mon, 11 May 2026 12:11:33 +0000
-Subject: [PATCH 08/13] Prevent information disclosure over RF in rw_t5t.cc
+Subject: [PATCH 08/17] Prevent information disclosure over RF in rw_t5t.cc
 
 Port missing bounds checks from b/143109193, b/143155861, and b/143106535 to rw_t5t.cc. Verify response buffer length before copying stale GKI buffer slack into outgoing WRITE_SINGLE_BLOCK commands.
 
@@ -61,5 +61,5 @@ index 1ea262b..1f4b8ec 100644
        } else {
          rw_i93_handle_error(NFC_STATUS_FAILED);
 -- 
-2.55.0
+2.56.0
 

@@ -1,7 +1,7 @@
 From e0de7663de4ee17e8d12d79fd8ae18a775de8d36 Mon Sep 17 00:00:00 2001
 From: Michael Mikhail <michaelmikhil@google.com>
 Date: Thu, 23 Apr 2026 23:15:52 +0000
-Subject: [PATCH 34/51] Update host visibility whenever lockscreen state
+Subject: [PATCH 34/94] Update host visibility whenever lockscreen state
  changes
 
 Flag: EXEMPT BUGFIX

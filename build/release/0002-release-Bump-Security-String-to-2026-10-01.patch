@@ -1,7 +1,7 @@
 From eb165f7e60abcabf4baf696b8c262aa82cc87bc1 Mon Sep 17 00:00:00 2001
 From: Nolen Johnson <johnsonnolen@gmail.com>
 Date: Sun, 20 Sep 2026 13:03:51 -0400
-Subject: [PATCH 2/2] release: Bump Security String to 2026-10-01
+Subject: [PATCH 2/3] release: Bump Security String to 2026-10-01
 
 Implemented:
 ============

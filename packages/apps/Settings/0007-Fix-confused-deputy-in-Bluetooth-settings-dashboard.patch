@@ -1,7 +1,7 @@
 From 335f9af5c4b3750a0994eac69e56a296903a6525 Mon Sep 17 00:00:00 2001
 From: Duy Truong <duytruong@google.com>
 Date: Mon, 4 May 2026 22:47:16 -0700
-Subject: [PATCH 7/8] Fix confused deputy in Bluetooth settings dashboard
+Subject: [PATCH 07/10] Fix confused deputy in Bluetooth settings dashboard
 
 The Bluetooth dashboard incorrectly trusted any caller from the Settings
 package itself. On multi-pane devices, a deep link trampoline causes
@@ -185,5 +185,5 @@ index 00000000000..1f42fc4a949
 +    }
 +}
 -- 
-2.55.0
+2.56.0
 

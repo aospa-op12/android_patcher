@@ -1,7 +1,7 @@
 From e3338126d07dff7afd23934d1c72024ecc19e19d Mon Sep 17 00:00:00 2001
 From: Himanshu Arora <hmarora@google.com>
 Date: Thu, 12 Mar 2026 08:09:59 +0000
-Subject: [PATCH 7/7] RESTRICT AUTOMERGE Revoke URI permissions on file path
+Subject: [PATCH 7/9] RESTRICT AUTOMERGE Revoke URI permissions on file path
  updates
 
 Implement URI permission revocation for ExternalStorageProvider and DownloadStorageProvider when a file path is updated in MediaProvider
@@ -129,5 +129,5 @@ index 0aaaf7a..5dba84b 100644
  
      private boolean isCallingIdentityDownloadProvider() {
 -- 
-2.55.0
+2.56.0
 

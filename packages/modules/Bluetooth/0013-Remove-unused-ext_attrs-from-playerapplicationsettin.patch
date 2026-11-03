@@ -1,7 +1,7 @@
 From 763bd33a490043930dab5b9a56506eebb8548ce5 Mon Sep 17 00:00:00 2001
 From: Brian Delwiche <delwiche@google.com>
 Date: Wed, 15 Jul 2026 17:40:31 -0700
-Subject: [PATCH 13/13] Remove unused ext_attrs from
+Subject: [PATCH 13/14] Remove unused ext_attrs from
  playerapplicationsetting_cb
 
 On main, playerapplicationsetting_cb is called with the

@@ -1,7 +1,7 @@
 From f5f2d58d1c93d8451ae9ff6dad0ac4ba6794f64f Mon Sep 17 00:00:00 2001
 From: Pranit Rane <pranitrane@google.com>
 Date: Tue, 16 Jun 2026 23:29:26 -0700
-Subject: [PATCH 51/51] Fix potential OOM in PduParser by using stream skip
+Subject: [PATCH 51/94] Fix potential OOM in PduParser by using stream skip
 
 Avoid allocating a large byte array when skipping values in PduParser.java. Instead of creating a byte array of the given length and reading into it, use InputStream.skip() which is safe and does not allocate memory. This prevents OutOfMemoryErrors when parsing malformed MMS PDUs with huge value lengths.
 

@@ -1,7 +1,7 @@
 From 4ccdb5611ac0f49895a6e14576730cba80e69ecc Mon Sep 17 00:00:00 2001
 From: Kyle Hsiao <kylehsiao@google.com>
 Date: Mon, 11 May 2026 10:22:27 +0000
-Subject: [PATCH 02/13] Fix uint16 loop counter wrap in T3T NDEF CHECK/UPDATE
+Subject: [PATCH 02/17] Fix uint16 loop counter wrap in T3T NDEF CHECK/UPDATE
 
 Add check in rw_t3t_send_next_ndef_update_cmd
 and rw_t3t_send_next_ndef_check_cmd to prevent integer wrap and
@@ -50,5 +50,5 @@ index 2f55465..5a16703 100644
           block_id < (first_block_to_read + cur_blocks_to_read); block_id++) {
        if (block_id < 256) {
 -- 
-2.55.0
+2.56.0
 

@@ -1,7 +1,7 @@
 From e7f099eb5b939fba61366c35b80ec54ecec481fa Mon Sep 17 00:00:00 2001
 From: Kyle Hsiao <kylehsiao@google.com>
 Date: Wed, 27 May 2026 01:23:26 +0000
-Subject: [PATCH 04/13] Fix OOB write in rw_mfc_handle_read_op
+Subject: [PATCH 04/17] Fix OOB write in rw_mfc_handle_read_op
 
 Buganizer issue b/503557185 reports a heap buffer overflow vulnerability in com.android.nfc during Mifare Classic NDEF reads.
 
@@ -75,5 +75,5 @@ index 4fe4634..536f5a4 100644
  
        if (p_mfc->work_offset >= p_mfc->ndef_length) {
 -- 
-2.55.0
+2.56.0
 

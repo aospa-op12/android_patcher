@@ -1,7 +1,7 @@
 From 17ca46c9202a8f98e4b9a10558e296d3fa6db5a2 Mon Sep 17 00:00:00 2001
 From: Yang Kudurshian <scarlety@google.com>
 Date: Tue, 24 Mar 2026 09:54:43 -0700
-Subject: [PATCH 07/51] Update URI permission granting logic in Intent
+Subject: [PATCH 07/94] Update URI permission granting logic in Intent
  Redirection Hardening
 
 Updating the Intent URI Grant Permission logic to require explicit authorization from both callingUid and the intentCreatorUid.

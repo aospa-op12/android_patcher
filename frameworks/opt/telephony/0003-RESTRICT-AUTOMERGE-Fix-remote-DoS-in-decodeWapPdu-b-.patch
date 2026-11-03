@@ -1,7 +1,7 @@
 From d2ec97d9f2b0af214c36a06d26c2f0936f51961d Mon Sep 17 00:00:00 2001
 From: Thomas Nguyen <tnd@google.com>
 Date: Mon, 15 Jun 2026 20:25:38 -0700
-Subject: [PATCH 3/3] RESTRICT AUTOMERGE: Fix remote DoS in decodeWapPdu
+Subject: [PATCH 3/6] RESTRICT AUTOMERGE: Fix remote DoS in decodeWapPdu
  (b/517376969)
 
 Catch RuntimeException during WAP push PDU decoding and SMS broadcast

@@ -1,7 +1,7 @@
 From b53ca32cb325aa05847a9de4e2bcb6ae9e0647aa Mon Sep 17 00:00:00 2001
 From: Mohit kumar <imohit@google.com>
 Date: Mon, 4 May 2026 20:32:16 +0000
-Subject: [PATCH 3/7] RESTRICT AUTOMERGE Fix MediaStore race condition for
+Subject: [PATCH 3/9] RESTRICT AUTOMERGE Fix MediaStore race condition for
  pending files
 
 Resolves a vulnerability where a malicious app could preemptively squat a MediaStore namespace.
@@ -283,5 +283,5 @@ index f4e9bae..d203dab 100644
      public void testGetType() throws Exception {
          final File dir = Environment
 -- 
-2.55.0
+2.56.0
 

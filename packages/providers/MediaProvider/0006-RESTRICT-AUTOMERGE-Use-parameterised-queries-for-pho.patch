@@ -1,7 +1,7 @@
 From d533facc1e1a4747cf6381f47057e7c0e9a6b0f3 Mon Sep 17 00:00:00 2001
 From: Ishneet Ahuja <ishneet@google.com>
 Date: Tue, 30 Jun 2026 03:40:41 -0700
-Subject: [PATCH 6/7] RESTRICT AUTOMERGE Use parameterised queries for photo
+Subject: [PATCH 6/9] RESTRICT AUTOMERGE Use parameterised queries for photo
  picker search request queries
 
 Querying searchRequestIds from the database uses String.format() for
@@ -161,5 +161,5 @@ index 2ddbd7b..e0965c8 100644
 +    }
  }
 -- 
-2.55.0
+2.56.0
 

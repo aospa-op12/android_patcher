@@ -1,7 +1,7 @@
 From b1a13377130b5332b61785177ff62d64c2a9bfad Mon Sep 17 00:00:00 2001
 From: Arun <arunvoddu@google.com>
 Date: Sat, 13 Jun 2026 08:45:56 +0000
-Subject: [PATCH 2/3] Fix ArrayIndexOutOfBoundsException in SIMRecords due to
+Subject: [PATCH 2/6] Fix ArrayIndexOutOfBoundsException in SIMRecords due to
  invalid EF_CFIS/EF_CFF
 
 A hostile or malformed SIM card can advertise an EF_CFIS with a record

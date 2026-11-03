@@ -1,7 +1,8 @@
 From 595341eb7895b233bb2301b7cb90799c9f13a8d8 Mon Sep 17 00:00:00 2001
 From: Venkatarama Avadhani <venkataramaa@google.com>
 Date: Wed, 15 Apr 2026 11:45:51 +0530
-Subject: [PATCH 1/8] Fix heap-buffer-overflow in AudioAttributes unmarshalling
+Subject: [PATCH 01/12] Fix heap-buffer-overflow in AudioAttributes
+ unmarshalling
 
 This CL fixes a heap-buffer-overflow in MediaPlayerService's AudioAttributes
 unmarshalling logic. The source length was in bytes and the
@@ -49,5 +50,5 @@ index b8ff92f2c1..cb28c46959 100644
      } else {
          ALOGE("unmarshallAudioAttributes() received unflattened tags, ignoring tag values");
 -- 
-2.55.0
+2.56.0
 

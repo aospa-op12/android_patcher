@@ -1,7 +1,7 @@
 From f56b90ccc1877be47e87740fe547ae1a76084679 Mon Sep 17 00:00:00 2001
 From: Kyle Hsiao <kylehsiao@google.com>
 Date: Mon, 22 Jun 2026 20:47:21 -0700
-Subject: [PATCH 05/13] Fix out-of-bounds write in NFC activation handling
+Subject: [PATCH 05/17] Fix out-of-bounds write in NFC activation handling
 
 When an NFCC sends a short RF_INTF_ACTIVATED_NTF packet, a parsing failure can bypass the initialization of a tech parameter union on the stack. This uninitialized stack data is later used as a length parameter for a memcpy, leading to an out-of-bounds write in the NFC process that can corrupt function pointers.
 
@@ -71,5 +71,5 @@ index b60ab41..117e4e0 100644
    // protocol + mode + buff_size + num_buff + length of rf parameters).
    if (plen < 7) {
 -- 
-2.55.0
+2.56.0
 

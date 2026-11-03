@@ -1,7 +1,7 @@
 From 29b27467d1643e101f3e9e23276867acaa12ad9f Mon Sep 17 00:00:00 2001
 From: Kyle Hsiao <kylehsiao@google.com>
 Date: Fri, 24 Apr 2026 03:31:02 -0700
-Subject: [PATCH 11/13] Fix bounds check underflow and GKI buffer leak in T4T
+Subject: [PATCH 11/17] Fix bounds check underflow and GKI buffer leak in T4T
  write
 
 Add checks to ensure that p_t4t->max_update_size is larger than the
@@ -61,5 +61,5 @@ index 2464152..e1fdb49 100644
      } else {
        LOG(ERROR) << StringPrintf("%s: Cannot write above 0x7FFF for MV2.0",
 -- 
-2.55.0
+2.56.0
 

@@ -1,7 +1,7 @@
 From 3f6da05e71e693d6a6028b5f3dff65d87516225a Mon Sep 17 00:00:00 2001
 From: Duy Truong <duytruong@google.com>
 Date: Sat, 23 May 2026 01:14:32 -0700
-Subject: [PATCH 42/51] Use byte count rather than string length for NMS
+Subject: [PATCH 42/94] Use byte count rather than string length for NMS
  component name check
 
 Bug: 505067993

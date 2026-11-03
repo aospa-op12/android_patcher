@@ -1,7 +1,7 @@
 From eb44c1d8ac8a66adc18b6ecfa4be19355ddfcf78 Mon Sep 17 00:00:00 2001
 From: Shuzhen Wang <shuzhenwang@google.com>
 Date: Fri, 12 Jun 2026 16:40:42 -0700
-Subject: [PATCH 6/8] Camera: Fix heap OOB read/write in camera mappers
+Subject: [PATCH 06/12] Camera: Fix heap OOB read/write in camera mappers
 
 Change loop conditions in camera mappers (ZoomRatioMapper,
 DistortionMapper, RotateAndCropMapper, and correctMeteringRegions)
@@ -216,5 +216,5 @@ index f00d1e76e0..e6b9a10468 100644
 +    EXPECT_EQ(entry.data.i32[5], 999);
 +}
 -- 
-2.55.0
+2.56.0
 

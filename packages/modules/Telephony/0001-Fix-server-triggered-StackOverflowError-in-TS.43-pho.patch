@@ -1,8 +1,8 @@
 From 8ded3e5ca379c37fbc66c786130a343063ba88b7 Mon Sep 17 00:00:00 2001
 From: Hyein Yu <hyeinyu@google.com>
 Date: Thu, 2 Jul 2026 07:59:47 +0000
-Subject: [PATCH] Fix server-triggered StackOverflowError in TS.43 phone number
- fetch
+Subject: [PATCH 1/2] Fix server-triggered StackOverflowError in TS.43 phone
+ number fetch
 
 A deeply nested JSON response could trigger an unbounded recursion in
 JSONTokener causing a StackOverflowError, which escaped the Exception
@@ -127,5 +127,5 @@ index be68bab..3e594db 100644
 +    }
  }
 -- 
-2.55.0
+2.56.0
 

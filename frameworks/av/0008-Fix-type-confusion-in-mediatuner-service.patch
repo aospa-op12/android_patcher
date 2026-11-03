@@ -1,7 +1,7 @@
 From 53aed2eecfb56d27571c080fe3fd3b335c2bd26c Mon Sep 17 00:00:00 2001
 From: sadiqsada <sadiqsada@google.com>
 Date: Tue, 30 Jun 2026 17:16:49 -0700
-Subject: [PATCH 8/8] Fix type confusion in mediatuner service
+Subject: [PATCH 08/12] Fix type confusion in mediatuner service
 
 Unprivileged apps could pass remote binder proxies or custom binder stubs to mediatuner methods such as ITunerDvr::attachFilter, ITunerDemux::getAvSyncHwId, ITunerFilter::setDataSource, ITunerDescrambler::setDemuxSource, and ITunerFrontend::setLnb.
 
@@ -247,5 +247,5 @@ index 7ffb2a40c1..7d591d0fab 100644
                  static_cast<int32_t>(Result::INVALID_ARGUMENT));
      }
 -- 
-2.55.0
+2.56.0
 

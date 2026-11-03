@@ -1,7 +1,7 @@
 From 57dc5f38e974b23918ed08f27340caa79b8f377e Mon Sep 17 00:00:00 2001
 From: Duy Truong <duytruong@google.com>
 Date: Sun, 10 May 2026 15:42:57 -0700
-Subject: [PATCH 3/3] Fix heap OOB write in Robust AV SCS Response handler
+Subject: [PATCH 3/4] Fix heap OOB write in Robust AV SCS Response handler
 
 In wpas_handle_robust_av_scs_recv_action, scs_resp[0] and scs_resp[1]
 were allocated using os_zalloc(num_active_scs), which allocates
@@ -45,5 +45,5 @@ index 588f8c729..14b80cc3b 100644
  		os_free(scs_resp[0]);
  		wpa_printf(MSG_ERROR, "Failed to allocate memory for scs_resp");
 -- 
-2.55.0
+2.56.0
 

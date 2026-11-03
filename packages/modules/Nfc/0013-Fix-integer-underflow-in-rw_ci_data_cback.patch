@@ -1,7 +1,7 @@
 From 240d7c2543923ba34be8bf785819aa9f5a4592bc Mon Sep 17 00:00:00 2001
 From: TYM Tsai <tymtsai@google.com>
 Date: Thu, 4 Jun 2026 06:20:45 +0000
-Subject: [PATCH 13/13] Fix integer underflow in rw_ci_data_cback
+Subject: [PATCH 13/17] Fix integer underflow in rw_ci_data_cback
 
 This commit addresses an out-of-bounds read vulnerability in the
 rw_ci_data_cback function caused by an integer underflow when handling
@@ -183,5 +183,5 @@ index 0000000..8d2ce93
 +  EXPECT_EQ(p_ci->state, RW_CI_STATE_IDLE);
 +}
 -- 
-2.55.0
+2.56.0
 

@@ -1,7 +1,7 @@
 From f0306849244edfbb53f929180666156cc8c13c73 Mon Sep 17 00:00:00 2001
 From: Brian Delwiche <delwiche@google.com>
 Date: Thu, 14 May 2026 13:48:21 -0700
-Subject: [PATCH 03/13] Remove btsec_sdp_database_thread_sync flag and old
+Subject: [PATCH 03/14] Remove btsec_sdp_database_thread_sync flag and old
  synchronization.
 
 This change removes the feature flag btsec_sdp_database_thread_sync and

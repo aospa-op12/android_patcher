@@ -1,7 +1,7 @@
 From 5a729f978f374e84e4c944876a82e360db8f5a82 Mon Sep 17 00:00:00 2001
 From: Soumyadeep Paul <paulsoumyadeep@google.com>
 Date: Thu, 18 Jun 2026 00:53:20 -0700
-Subject: [PATCH] Fix potential NPEs in PduParser.parsePartHeaders
+Subject: [PATCH 1/2] Fix potential NPEs in PduParser.parsePartHeaders
 
 Add null checks for contentDisposition, filename, and
 Content-Transfer-Encoding headers to prevent NullPointerExceptions.
@@ -57,5 +57,5 @@ index e06e5170..175fb059 100755
                      part.setContentTransferEncoding(tempValue);
                  }
 -- 
-2.55.0
+2.56.0
 

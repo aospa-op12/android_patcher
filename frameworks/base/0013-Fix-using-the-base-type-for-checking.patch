@@ -1,7 +1,7 @@
 From 6131fd36312b9e9b7c7965dc602b66eb03502400 Mon Sep 17 00:00:00 2001
 From: Candice Lo <chihtinglo@google.com>
 Date: Fri, 24 Apr 2026 07:56:29 +0000
-Subject: [PATCH 13/51] Fix using the base type for checking
+Subject: [PATCH 13/94] Fix using the base type for checking
 
 When a window is a sub-window, its `mAttr.type` won't be captured by `isSystemAlertWindowType`. Therefore, the window could run into the early return condition and skip the hide/show in `setHiddenWhileSuspended` when its top parent window is a system alert window and the app is suspended, which will lead to security concerns. Therefore, we check the base type of the window instead.
 

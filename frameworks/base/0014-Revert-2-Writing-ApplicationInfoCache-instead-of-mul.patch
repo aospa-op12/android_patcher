@@ -1,7 +1,7 @@
 From 6aee1a559e1e3c49b1c6ecc6563b11ef9fd0551d Mon Sep 17 00:00:00 2001
 From: Vipul Singh <imvipul@google.com>
 Date: Sun, 10 May 2026 23:47:51 -0700
-Subject: [PATCH 14/51] Revert^2 "Writing ApplicationInfoCache instead of
+Subject: [PATCH 14/94] Revert^2 "Writing ApplicationInfoCache instead of
  multiple ApplicationInfos for nested RemoteViews"
 
 This reverts commit 532a0a90b30a8045efdf1b0a84249a2352482607.

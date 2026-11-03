@@ -1,7 +1,7 @@
 From 116d5cfdd6351bf90013cbe6dcf5b637f01e603f Mon Sep 17 00:00:00 2001
 From: Duy Truong <duytruong@google.com>
 Date: Wed, 27 May 2026 14:34:15 -0700
-Subject: [PATCH 49/51] Fix silence-injection policy skip in
+Subject: [PATCH 49/94] Fix silence-injection policy skip in
  VirtualAudioController
 
 Unconditionally register mAudioPlaybackDetector in startListening to ensure the deferred silence injection policy update recovers correctly. Conditionally register mAudioRecordingDetector only when configChangedCallback is provided.

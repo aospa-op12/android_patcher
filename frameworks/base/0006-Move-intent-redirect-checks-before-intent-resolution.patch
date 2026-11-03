@@ -1,7 +1,7 @@
 From 2d4b4a6e30ff6145b94c1964814165aea3b2eff5 Mon Sep 17 00:00:00 2001
 From: Nan Wu <wnan@google.com>
 Date: Tue, 31 Mar 2026 18:33:32 -0700
-Subject: [PATCH 06/51] Move intent redirect checks before intent resolution.
+Subject: [PATCH 06/94] Move intent redirect checks before intent resolution.
 
 The checks for missing or invalid creator tokens and the extraction of intent creator information are now performed before calling supervisor.resolveIntent/resolveActivity. This ensures that the intent's component is not changed by resolveActivity method, which invalidates creatorToken.
 

@@ -1,7 +1,7 @@
 From 5c1b7c5636852263f51e5208a842f9922c043739 Mon Sep 17 00:00:00 2001
 From: Howard Chen <howardsoc@google.com>
 Date: Wed, 17 Jun 2026 11:46:05 +0800
-Subject: [PATCH] libfiemap: Return false in MapAllImages if metadata is
+Subject: [PATCH 1/2] libfiemap: Return false in MapAllImages if metadata is
  missing
 
 When metadata_dir_ does not exist during MapAllImages, return false
@@ -36,5 +36,5 @@ index 435f7bd..18110b1 100644
  
      auto metadata = OpenMetadata(metadata_dir_);
 -- 
-2.55.0
+2.56.0
 

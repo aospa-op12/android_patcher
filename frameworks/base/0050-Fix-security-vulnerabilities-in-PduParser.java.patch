@@ -1,7 +1,7 @@
 From 1d18902e4d1f44da569d57fff626ef0b7dd9ed05 Mon Sep 17 00:00:00 2001
 From: Aishwarya Mallampati <amallampati@google.com>
 Date: Wed, 17 Jun 2026 11:32:13 -0700
-Subject: [PATCH 50/51] Fix security vulnerabilities in PduParser.java
+Subject: [PATCH 50/94] Fix security vulnerabilities in PduParser.java
 
 - Fix ArrayIndexOutOfBoundsException in parseContentType by adding bounds check for PduContentTypes.contentTypes index.
 - Fix NullPointerExceptions in parseContentTypeParams by adding null checks for map and charsetStr.

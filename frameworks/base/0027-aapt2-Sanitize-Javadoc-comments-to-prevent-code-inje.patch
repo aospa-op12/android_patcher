@@ -1,7 +1,7 @@
 From 9e371e582b53db2706056a1517408815e68767c6 Mon Sep 17 00:00:00 2001
 From: Mark Punzalan <markpun@google.com>
 Date: Mon, 22 Jun 2026 15:21:44 -0700
-Subject: [PATCH 27/51] aapt2: Sanitize Javadoc comments to prevent code
+Subject: [PATCH 27/94] aapt2: Sanitize Javadoc comments to prevent code
  injection
 
 Prevent Javadoc breakout and arbitrary code injection in generated

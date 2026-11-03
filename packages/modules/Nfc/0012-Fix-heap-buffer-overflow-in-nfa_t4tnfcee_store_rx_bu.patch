@@ -1,7 +1,7 @@
 From 9ad11df16acd88a555809e32636b321e78712618 Mon Sep 17 00:00:00 2001
 From: TYM Tsai <tymtsai@google.com>
 Date: Wed, 3 Jun 2026 08:46:34 +0000
-Subject: [PATCH 12/13] Fix heap buffer overflow in nfa_t4tnfcee_store_rx_buf
+Subject: [PATCH 12/17] Fix heap buffer overflow in nfa_t4tnfcee_store_rx_buf
 
 The NDEF-NFCEE feature lets Android read an NDEF file stored on the eSE/UICC.
 nfa_t4tnfcee_store_rx_buf() drops the received APDU if its length exceeds the
@@ -175,5 +175,5 @@ index 0000000..16d609b
 +    free(p_msg);
 +}
 -- 
-2.55.0
+2.56.0
 

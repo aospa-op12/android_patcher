@@ -1,0 +1,54 @@
+From b5b0fb3372cef7e6fc8df9324abbe9b09cf72c85 Mon Sep 17 00:00:00 2001
+From: Aishwarya Mallampati <amallampati@google.com>
+Date: Tue, 21 Jul 2026 15:33:45 -0700
+Subject: [PATCH 6/6] Strip leading '+' symbol from destination address in
+ SmsUsageMonitor.checkDestination
+
+Normalize destAddress in SmsUsageMonitor.checkDestination by removing any leading '+' prefix
+prior to evaluation against short code regex patterns, preventing on-device premium SMS warning bypass.
+
+Bug: 515712425
+Test: atest SmsUsageMonitorTest
+Flag: EXEMPT BUGFIX
+TAG=agy
+CONV=52c8d323-cfed-4763-aabf-6442f55efd1e
+Change-Id: I44a3ee6dadf65b4cb7bf582211ed259409e32519
+Merged-In: I44a3ee6dadf65b4cb7bf582211ed259409e32519
+---
+ src/java/com/android/internal/telephony/SmsUsageMonitor.java | 3 +++
+ .../internal/telephony/SmsUsageMonitorShortCodeTest.java     | 5 +++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/src/java/com/android/internal/telephony/SmsUsageMonitor.java b/src/java/com/android/internal/telephony/SmsUsageMonitor.java
+index 1c7ba9c640..6d6f368f3b 100644
+--- a/src/java/com/android/internal/telephony/SmsUsageMonitor.java
++++ b/src/java/com/android/internal/telephony/SmsUsageMonitor.java
+@@ -415,6 +415,9 @@ public class SmsUsageMonitor {
+      */
+     public int checkDestination(String destAddress, String countryIso) {
+         synchronized (mSettingsObserverHandler) {
++            if (destAddress != null && destAddress.startsWith("+")) {
++                destAddress = destAddress.substring(1);
++            }
+             TelephonyManager tm = mContext.getSystemService(TelephonyManager.class);
+             // always allow emergency numbers
+             if (TelephonyCapabilities.supportsTelephonyCalling(mFeatureFlags, mContext)
+diff --git a/tests/telephonytests/src/com/android/internal/telephony/SmsUsageMonitorShortCodeTest.java b/tests/telephonytests/src/com/android/internal/telephony/SmsUsageMonitorShortCodeTest.java
+index 1e1e43f34d..56a9cbaae5 100644
+--- a/tests/telephonytests/src/com/android/internal/telephony/SmsUsageMonitorShortCodeTest.java
++++ b/tests/telephonytests/src/com/android/internal/telephony/SmsUsageMonitorShortCodeTest.java
+@@ -446,6 +446,11 @@ public class SmsUsageMonitorShortCodeTest {
+             new ShortCodeTest("us", "21472", SMS_CATEGORY_PREMIUM_SHORT_CODE),
+             new ShortCodeTest("us", "23333", SMS_CATEGORY_PREMIUM_SHORT_CODE),
+             new ShortCodeTest("us", "99807", SMS_CATEGORY_PREMIUM_SHORT_CODE),
++            new ShortCodeTest("us", "+20433", SMS_CATEGORY_PREMIUM_SHORT_CODE),
++            new ShortCodeTest("us", "+20000", SMS_CATEGORY_POSSIBLE_PREMIUM_SHORT_CODE),
++            new ShortCodeTest("al", "+15191", SMS_CATEGORY_PREMIUM_SHORT_CODE),
++            new ShortCodeTest("am", "+101", SMS_CATEGORY_FREE_SHORT_CODE),
++            new ShortCodeTest("sg", "+74688", SMS_CATEGORY_STANDARD_SHORT_CODE),
+ 
+             // generic rules for other countries: 5 digits or less considered potential short code
+             new ShortCodeTest("zz", "2000000", SMS_CATEGORY_NOT_SHORT_CODE),
+-- 
+2.56.0
+

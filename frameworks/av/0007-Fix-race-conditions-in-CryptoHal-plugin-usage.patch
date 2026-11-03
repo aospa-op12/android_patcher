@@ -1,7 +1,7 @@
 From f9e4c93ae012504791e0f386a42d998bb12af978 Mon Sep 17 00:00:00 2001
 From: Kyle Zhang <kelzhan@google.com>
 Date: Fri, 26 Jun 2026 19:26:27 +0000
-Subject: [PATCH 7/8] Fix race conditions in CryptoHal plugin usage
+Subject: [PATCH 07/12] Fix race conditions in CryptoHal plugin usage
 
 The previous implementation of `decrypt` and `getKeyHandle` unlocked
 `mLock` while `mPlugin` could be concurrently reset by
@@ -379,5 +379,5 @@ index e3603bf57a..aebad9f515 100644
                  hSource, offset, hDestination,
                  [&](Status status, uint32_t hBytesWritten, hidl_string hDetailedError) {
 -- 
-2.55.0
+2.56.0
 

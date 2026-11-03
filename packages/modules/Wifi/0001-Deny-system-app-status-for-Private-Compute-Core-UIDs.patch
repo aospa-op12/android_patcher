@@ -1,7 +1,7 @@
 From 6f7bcdbe2498ead9b8ab05a1d27b98fe36dc4aef Mon Sep 17 00:00:00 2001
 From: Oscar Shu <xshu@google.com>
 Date: Thu, 28 May 2026 19:38:55 -0700
-Subject: [PATCH] Deny system app status for Private Compute Core UIDs in
+Subject: [PATCH 1/6] Deny system app status for Private Compute Core UIDs in
  WifiPermissionsUtil.
 
 Update WifiPermissionsUtil#isSystem to return false for Private Compute
@@ -89,5 +89,5 @@ index 3826614..36ee311 100644
 +    }
  }
 -- 
-2.55.0
+2.56.0
 

@@ -1,8 +1,8 @@
 From 7e3ad6416bd7c07c468c9bedf1fa9863d31b2733 Mon Sep 17 00:00:00 2001
 From: Cosmin Truta <ctruta@gmail.com>
 Date: Sat, 21 Mar 2026 23:48:49 +0200
-Subject: [PATCH] fix(arm): Resolve out-of-bounds read/write in NEON palette
- expansion
+Subject: [PATCH 1/5] fix(arm): Resolve out-of-bounds read/write in NEON
+ palette expansion
 
 Both `png_do_expand_palette_rgba8_neon` and
 `png_do_expand_palette_rgb8_neon` advanced in fixed-size chunks without
@@ -94,5 +94,5 @@ index 3068e9b..f3355be 100644
     *ddp = *ddp - ((i << 1) + i);
     return i;
 -- 
-2.55.0
+2.56.0
 

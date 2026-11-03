@@ -1,7 +1,7 @@
 From aa08a7fef4438474c93b653ccd44de29a630470c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Jakub=20Paw=C5=82owski?= <jpawlowski@google.com>
 Date: Fri, 19 Jun 2026 10:38:34 +0000
-Subject: [PATCH 12/13] GATT: Fix notifications sent to remote device without
+Subject: [PATCH 12/14] GATT: Fix notifications sent to remote device without
  security checks
 
 Currently, every notification/indication would be send by stack without any security checks.

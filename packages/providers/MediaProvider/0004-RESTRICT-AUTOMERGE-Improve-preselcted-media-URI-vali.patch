@@ -1,7 +1,7 @@
 From d9f9a2923ebf3e801232d3c74cae5bc085e7d5f3 Mon Sep 17 00:00:00 2001
 From: Ishneet Ahuja <ishneet@google.com>
 Date: Thu, 21 May 2026 11:33:17 -0700
-Subject: [PATCH 4/7] RESTRICT AUTOMERGE Improve preselcted media URI
+Subject: [PATCH 4/9] RESTRICT AUTOMERGE Improve preselcted media URI
  validation
 
 The photopicker allows apps to pass URIs of media items that they
@@ -385,5 +385,5 @@ index 23bef56..5e50f20 100644
      public void testQueryMediaInMediaSet() throws RequestObsoleteException {
          final Cursor cursor1 = getLocalMediaCursor(LOCAL_ID_1, 0);
 -- 
-2.55.0
+2.56.0
 

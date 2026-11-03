@@ -1,7 +1,7 @@
 From 901056b29b74d990f65e0825fb695773c57a43f2 Mon Sep 17 00:00:00 2001
 From: Benjamin Gordon <bmgordon@google.com>
 Date: Wed, 27 May 2026 13:39:29 -0600
-Subject: [PATCH] Limit media-supported values
+Subject: [PATCH 1/2] Limit media-supported values
 
 ipphelper parses media-col-ready, media-ready, and media-supported into
 a fixed-size array.  Add a check to make sure crafted
@@ -165,5 +165,5 @@ index 0000000..bc1c65b
 +  ippDelete(response);
 +}
 -- 
-2.55.0
+2.56.0
 
