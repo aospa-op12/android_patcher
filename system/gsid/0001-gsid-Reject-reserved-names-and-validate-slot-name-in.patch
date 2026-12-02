@@ -1,7 +1,7 @@
-From 52f50f6ca240185518b539c1c0b073e1fbfc228a Mon Sep 17 00:00:00 2001
+From 4469db96bb91b25952d4729e53918551310fcd2a Mon Sep 17 00:00:00 2001
 From: Howard Chen <howardsoc@google.com>
 Date: Wed, 10 Jun 2026 11:37:55 +0800
-Subject: [PATCH] gsid: Reject reserved names and validate slot name in
+Subject: [PATCH 1/4] gsid: Reject reserved names and validate slot name in
  openInstall
 
 1. Add `IsValidSlotName` to validate DSU slot names. We restrict characters
@@ -310,5 +310,5 @@ index 0000000..de43336
 +} // namespace gsi
 +} // namespace android
 -- 
-2.56.0
+2.56.1
 

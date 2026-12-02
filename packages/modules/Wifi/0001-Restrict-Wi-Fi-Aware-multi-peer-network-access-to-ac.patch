@@ -1,0 +1,470 @@
+From 703c1982b6bea18cbaffda8770a6843df2b869ec Mon Sep 17 00:00:00 2001
+From: Nate Jiang <qiangjiang@google.com>
+Date: Tue, 15 Sep 2026 13:39:06 -0700
+Subject: [PATCH] Restrict Wi-Fi Aware multi-peer network access to active NDP
+ UIDs
+
+When registering WifiAwareLocalNetworkAgent for multi-peer Wi-Fi Aware data paths, the agent retained NET_CAPABILITY_NOT_RESTRICTED by default, allowing unprivileged applications to route packets across the secured Aware data path interface. Furthermore, relying solely on setUids() allowed callers using setIncludeOtherUidNetworks(true) to bypass UID isolation because satisfiedByUids() evaluates to true when the request has null UIDs.
+
+To enforce strict security isolation:
+- Remove NET_CAPABILITY_NOT_RESTRICTED so ConnectivityService classifies the network under PERMISSION_SYSTEM at netd.
+- Scope setAllowedUids() (on T+) and setUids() strictly to active NDP client UIDs in mActiveNdps instead of all attached Aware clients.
+- Expose getClientId() on WifiAwareDiscoverySessionState to resolve the owning client UID from active NDP sessions.
+- Dynamically update NetworkCapabilities on session provision and teardown to ensure active NDP UIDs remain synchronized.
+
+Bug: 540650908
+Test: atest FrameworksWifiTests
+Flag: EXEMPT BUGFIX
+Low-Coverage-Reason: passed on the original CL
+Cherrypick-From: https://googleplex-android-review.googlesource.com/q/commit:18336fdc50189de96d6270268650e41642b77c9a
+Merged-In: If9cb16558a8740193df0996c4f82f06b999b7a65
+Change-Id: If9cb16558a8740193df0996c4f82f06b999b7a65
+---
+ .../aware/WifiAwareDiscoverySessionState.java |   7 +
+ .../wifi/aware/WifiAwareStateManager.java     |  78 ++++-
+ .../wifi/aware/WifiAwareStateManagerTest.java | 267 +++++++++++++++++-
+ 3 files changed, 338 insertions(+), 14 deletions(-)
+
+diff --git a/service/java/com/android/server/wifi/aware/WifiAwareDiscoverySessionState.java b/service/java/com/android/server/wifi/aware/WifiAwareDiscoverySessionState.java
+index 8eb4e1e..d088507 100644
+--- a/service/java/com/android/server/wifi/aware/WifiAwareDiscoverySessionState.java
++++ b/service/java/com/android/server/wifi/aware/WifiAwareDiscoverySessionState.java
+@@ -143,6 +143,13 @@ public class WifiAwareDiscoverySessionState {
+         mDbg = verbose;
+     }
+ 
++    /**
++     * Returns the client ID owning this discovery session.
++     */
++    public int getClientId() {
++        return mClientId;
++    }
++
+     public int getSessionId() {
+         return mSessionId;
+     }
+diff --git a/service/java/com/android/server/wifi/aware/WifiAwareStateManager.java b/service/java/com/android/server/wifi/aware/WifiAwareStateManager.java
+index 595c4f2..571a4b9 100644
+--- a/service/java/com/android/server/wifi/aware/WifiAwareStateManager.java
++++ b/service/java/com/android/server/wifi/aware/WifiAwareStateManager.java
+@@ -2956,6 +2956,9 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
+                     if (session != null) {
+                         mActiveNdps.delete(ndpId);
+                         cleanupNdi();
++                        if (mActiveNdps.size() > 0) {
++                            updateNetworkCapabilities();
++                        }
+                         session.onDataPathTerminated(ndpId);
+                     } else {
+                         mDataPathMgr.onDataPathEnd(ndpId);
+@@ -6753,6 +6756,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
+                     mConfirmHandlerHandler = null;
+                 }
+                 if (mNetworkAgent != null) {
++                    updateNetworkCapabilities();
+                     mNetworkAgent.sendLinkProperties(newLp);
+                 } else {
+                     registerNetworkAgent(newLp);
+@@ -6780,38 +6784,92 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
+         }
+     }
+ 
+-    private void registerNetworkAgent(LinkProperties lp) {
++    private Set<Integer> getActiveNdpUids() {
++        Set<Integer> uids = new HashSet<>();
++        for (int i = 0; i < mActiveNdps.size(); i++) {
++            WifiAwareDiscoverySessionState session = mActiveNdps.valueAt(i);
++            if (session != null) {
++                WifiAwareClientState clientState = mClients.get(session.getClientId());
++                if (clientState != null) {
++                    uids.add(clientState.getUid());
++                }
++            }
++        }
++        return uids;
++    }
++
++    private NetworkCapabilities createNetworkCapabilities(Set<Integer> activeUids) {
++        Set<android.util.Range<Integer>> uidRanges = new HashSet<>();
++        for (int uid : activeUids) {
++            uidRanges.add(new android.util.Range<>(uid, uid));
++        }
++
+         NetworkCapabilities.Builder ncb = new NetworkCapabilities.Builder()
+                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE)
++                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+                 .addCapability(NetworkCapabilities.NET_CAPABILITY_LOCAL_NETWORK)
+                 .addCapability(NetworkCapabilities.NET_CAPABILITY_TRUSTED);
+ 
+-        // This will make it so that only the requester UIDs can match this network in
+-        // ConnectivityService, while other users can still access the network via the
+-        // interface in the intent.
+-        Set<android.util.Range<Integer>> uidRanges = new HashSet<>();
+-        for (int i = 0; i < mClients.size(); i++) {
+-            WifiAwareClientState clientState = mClients.valueAt(i);
+-            uidRanges.add(new android.util.Range<>(clientState.getUid(), clientState.getUid()));
++        if (SdkLevel.isAtLeastT()) {
++            ncb.setAllowedUids(activeUids);
+         }
+         ncb.setUids(uidRanges);
++        return ncb.build();
++    }
++
++    private void registerNetworkAgent(LinkProperties lp) {
++        Set<Integer> activeUids = getActiveNdpUids();
++        NetworkCapabilities nc = createNetworkCapabilities(activeUids);
+ 
+         NetworkAgentConfig nac = new NetworkAgentConfig.Builder().build();
+-        mNetworkAgent = new WifiAwareLocalNetworkAgent(ncb.build(), lp, nac);
++        mNetworkAgent = new WifiAwareLocalNetworkAgent(nc, lp, nac);
+         mNetworkAgent.sendNetworkScore(new NetworkScore.Builder()
+                 .setKeepConnectedReason(3).build());
+         mNetworkAgent.markConnected();
+     }
+ 
+-    private class WifiAwareLocalNetworkAgent extends NetworkAgent {
++    private void updateNetworkCapabilities() {
++        if (mNetworkAgent == null) {
++            return;
++        }
++        Set<Integer> activeUids = getActiveNdpUids();
++        mNetworkAgent.updateCapabilities(createNetworkCapabilities(activeUids));
++    }
++
++    @VisibleForTesting
++    public WifiAwareLocalNetworkAgent getNetworkAgent() {
++        return mNetworkAgent;
++    }
++
++    @VisibleForTesting
++    public NetworkCapabilities getNetworkCapabilities() {
++        return mNetworkAgent == null ? null : mNetworkAgent.getNetworkCapabilities();
++    }
++
++    @VisibleForTesting
++    public class WifiAwareLocalNetworkAgent extends NetworkAgent {
++        private NetworkCapabilities mNetworkCapabilities;
++
+         WifiAwareLocalNetworkAgent(NetworkCapabilities nc, LinkProperties lp,
+                 NetworkAgentConfig config) {
+             super(mContext, mHandler.getLooper(), AGENT_TAG_PREFIX + mNdiName, nc, lp,
+                     3, config, null);
++            mNetworkCapabilities = nc;
+             register();
+         }
++
++        @VisibleForTesting
++        public NetworkCapabilities getNetworkCapabilities() {
++            return mNetworkCapabilities;
++        }
++
++        void updateCapabilities(NetworkCapabilities nc) {
++            mNetworkCapabilities = nc;
++            sendNetworkCapabilities(nc);
++        }
++
+         void reconfigureAgentAsDisconnected() {
+             if (mVerboseLoggingEnabled) {
+                 Log.v(TAG, "WifiAwareLocalNetworkAgent.reconfigureAgentAsDisconnected: NDI="
+diff --git a/service/tests/wifitests/src/com/android/server/wifi/aware/WifiAwareStateManagerTest.java b/service/tests/wifitests/src/com/android/server/wifi/aware/WifiAwareStateManagerTest.java
+index e09d643..bf51a79 100644
+--- a/service/tests/wifitests/src/com/android/server/wifi/aware/WifiAwareStateManagerTest.java
++++ b/service/tests/wifitests/src/com/android/server/wifi/aware/WifiAwareStateManagerTest.java
+@@ -84,6 +84,7 @@ import android.location.LocationManager;
+ import android.net.ConnectivityManager;
+ import android.net.LinkProperties;
+ import android.net.MacAddress;
++import android.net.NetworkCapabilities;
+ import android.net.ip.IIpClient;
+ import android.net.ip.IpClientCallbacks;
+ import android.net.wifi.IBooleanListener;
+@@ -222,6 +223,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
+     @Mock private WifiGlobals mWifiGlobals;
+     @Mock private WifiDiagnostics mMockWifiDiagnostics;
+     @Mock private IIpClient mIpClient;
++    @Mock private ConnectivityManager mConnectivityManager;
+     final ArgumentCaptor<WifiSettingsConfigStore.OnSettingsChangedListener>
+             mD2dAllowedSettingChangedListenerCaptor =
+             ArgumentCaptor.forClass(WifiSettingsConfigStore.OnSettingsChangedListener.class);
+@@ -272,10 +274,9 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
+ 
+         mMockLooper = new TestLooper();
+ 
+-        when(mMockContext.getSystemService(Context.CONNECTIVITY_SERVICE)).thenReturn(
+-                mock(ConnectivityManager.class));
+-        when(mMockContext.getSystemService(ConnectivityManager.class)).thenReturn(
+-                mock(ConnectivityManager.class));
++    when(mMockContext.getSystemService(Context.CONNECTIVITY_SERVICE))
++        .thenReturn(mConnectivityManager);
++    when(mMockContext.getSystemService(ConnectivityManager.class)).thenReturn(mConnectivityManager);
+         when(mMockContext.getSystemService(Context.APP_OPS_SERVICE)).thenReturn(mMockAppOpsManager);
+         when(mMockContext.getSystemServiceName(PowerManager.class)).thenReturn(
+                 Context.POWER_SERVICE);
+@@ -7001,4 +7002,262 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
+         verify(mAwareMetricsMock).reportAwareInstantModeEnabled(anyBoolean());
+         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
+     }
++
++  /**
++   * Verify that when a multi-peer Aware Data Path (NDP) is confirmed and the NetworkAgent is
++   * registered, its NetworkCapabilities are restricted (NET_CAPABILITY_NOT_RESTRICTED removed) and
++   * scoped strictly to the UID of the client with an active NDP session (allowedUids and uids).
++   */
++  @Test
++  public void testMultiPeerNdpNetworkAgentCapabilities_restrictedAndScopedToActiveUid()
++      throws Exception {
++    assumeTrue(SdkLevel.isAtLeastU());
++    final int client1Id = 2005;
++    final int client1Uid = 10001;
++    final int client2Id = 2006;
++    final int client2Uid = 10002;
++    final int pid = 2000;
++    final String callingPackage1 = "com.google.client1";
++    final String callingPackage2 = "com.google.client2";
++    final String callingFeature = "com.google.feature";
++    final byte subscribeId = 15;
++    final int peerId = 20;
++    final int pairId = 1;
++    final int bootstrappingId = 101;
++    final byte[] peerMac = HexEncoding.decode("060708090A0B".toCharArray(), false);
++    final byte[] peerDataPathMac = HexEncoding.decode("0A0B0C0D0E0F".toCharArray(), false);
++    final String alias = "alias";
++    final byte[] ssi = "service specific info".getBytes();
++    final int ndpId = 1;
++
++    AwarePairingConfig pairingConfig =
++        new AwarePairingConfig(
++            true,
++            true,
++            true,
++            AwarePairingConfig.PAIRING_BOOTSTRAPPING_QR_SCAN,
++            WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
++
++    ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
++    SubscribeConfig subscribeConfig =
++        new SubscribeConfig.Builder().setPairingConfig(pairingConfig).build();
++
++    IWifiAwareEventCallback mockCallback1 = mock(IWifiAwareEventCallback.class);
++    IWifiAwareEventCallback mockCallback2 = mock(IWifiAwareEventCallback.class);
++    IWifiAwareDiscoverySessionCallback mockSessionCallback =
++        mock(IWifiAwareDiscoverySessionCallback.class);
++    ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
++    ArgumentCaptor<Integer> sessionId = ArgumentCaptor.forClass(Integer.class);
++    ArgumentCaptor<Integer> peerIdCaptor = ArgumentCaptor.forClass(Integer.class);
++
++    mDut.enableUsage();
++    mMockLooper.dispatchAll();
++    verify(mMockNative).getCapabilities(transactionId.capture());
++    when(mPairingConfigManager.getNikForCallingPackage(callingPackage1)).thenReturn(mNik);
++
++    // (1) Connect Client 1 (will initiate the NDP)
++    mDut.connect(
++        client1Id,
++        client1Uid,
++        pid,
++        callingPackage1,
++        callingFeature,
++        mockCallback1,
++        configRequest,
++        false,
++        mExtras,
++        false);
++    mMockLooper.dispatchAll();
++    verify(mMockNative)
++        .enableAndConfigure(
++            transactionId.capture(),
++            eq(configRequest),
++            eq(true),
++            eq(true),
++            eq(false),
++            eq(false),
++            eq(false),
++            anyInt(),
++            anyInt());
++    mDut.onConfigSuccessResponse(transactionId.getValue());
++    mMockLooper.dispatchAll();
++
++    // (2) Connect Client 2 (attached to Aware on the device, but NO active NDP)
++    mDut.connect(
++        client2Id,
++        client2Uid,
++        pid,
++        callingPackage2,
++        callingFeature,
++        mockCallback2,
++        configRequest,
++        false,
++        mExtras,
++        false);
++    mMockLooper.dispatchAll();
++    verify(mockCallback2).onConnectSuccess(client2Id);
++
++    // (3) Client 1 subscribes and matches peer
++    mDut.subscribe(client1Id, subscribeConfig, mockSessionCallback);
++    mMockLooper.dispatchAll();
++    mDut.onClusterChangeNotification(
++        IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED, CLUSTER_ID);
++    mMockLooper.dispatchAll();
++    mMockLooper.moveTimeForward(60);
++    mMockLooper.dispatchAll();
++    verify(mMockNative)
++        .subscribe(transactionId.capture(), eq((byte) 0), eq(subscribeConfig), eq(mNik));
++
++    mDut.onSessionConfigSuccessResponse(transactionId.getValue(), false, subscribeId);
++    mMockLooper.dispatchAll();
++    verify(mockSessionCallback).onSessionStarted(sessionId.capture());
++
++    mDut.onMatchNotification(
++        subscribeId, peerId, peerMac, null, null, 0, 0, null, 0, null, null, pairingConfig, null);
++    mMockLooper.dispatchAll();
++    verify(mockSessionCallback)
++        .onMatch(
++            peerIdCaptor.capture(),
++            isNull(),
++            isNull(),
++            anyInt(),
++            isNull(),
++            isNull(),
++            any(),
++            isNull());
++    int publicPeerId = peerIdCaptor.getValue();
++
++    // (4) Complete Bootstrapping and Pairing
++    mDut.initiateBootStrappingSetupRequest(
++        client1Id,
++        sessionId.getValue(),
++        publicPeerId,
++        AwarePairingConfig.PAIRING_BOOTSTRAPPING_QR_SCAN,
++        0,
++        null,
++        ssi);
++    mMockLooper.dispatchAll();
++    verify(mMockNative)
++        .initiateBootstrapping(
++            transactionId.capture(),
++            eq(peerId),
++            eq(peerMac),
++            eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_QR_SCAN),
++            isNull(),
++            eq(subscribeId),
++            eq(false),
++            eq(ssi));
++    mDut.onInitiateBootStrappingResponseSuccess(transactionId.getValue(), bootstrappingId);
++    mDut.onBootstrappingConfirmNotification(
++        subscribeId,
++        bootstrappingId,
++        WifiAwareStateManager.NAN_BOOTSTRAPPING_ACCEPT,
++        NanStatusCode.SUCCESS,
++        0,
++        AwarePairingConfig.PAIRING_BOOTSTRAPPING_QR_SCAN,
++        null,
++        peerMac);
++    mMockLooper.dispatchAll();
++
++    mDut.initiateNanPairingSetupRequest(
++        client1Id,
++        sessionId.getValue(),
++        publicPeerId,
++        null,
++        alias,
++        WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
++    mMockLooper.dispatchAll();
++    verify(mMockNative)
++        .initiatePairing(
++            transactionId.capture(),
++            eq(peerId),
++            eq(peerMac),
++            eq(mNik),
++            eq(true),
++            eq(WifiAwareStateManager.NAN_PAIRING_REQUEST_TYPE_SETUP),
++            isNull(),
++            isNull(),
++            eq(WifiAwareStateManager.NAN_PAIRING_AKM_PASN),
++            eq(WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128),
++            eq((byte) subscribeId),
++            isNull());
++    mDut.onInitiatePairingResponseSuccess(transactionId.getValue(), pairId);
++    mMockLooper.dispatchAll();
++    mDut.onPairingConfirmNotification(
++        pairId,
++        true,
++        NanStatusCode.SUCCESS,
++        WifiAwareStateManager.NAN_PAIRING_REQUEST_TYPE_SETUP,
++        true);
++    mMockLooper.dispatchAll();
++    mDut.onPairingSecurityAssociationReceived(
++        pairId,
++        new PairingConfigManager.PairingSecurityAssociationInfo(
++            mPeerNik,
++            mNik,
++            mPmk,
++            WifiAwareStateManager.NAN_PAIRING_AKM_PASN,
++            WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128));
++    mMockLooper.dispatchAll();
++
++    // (5) Client 1 requests NDP
++    AwareDataPathRequest request = new AwareDataPathRequest.Builder().build();
++    mDut.requestDataPath(client1Id, sessionId.getValue(), publicPeerId, request);
++    mMockLooper.dispatchAll();
++    verify(mMockNative)
++        .initiateDataPath(
++            transactionId.capture(),
++            eq(peerId),
++            anyInt(),
++            anyInt(),
++            any(),
++            eq("aware_data0"),
++            eq(false),
++            isNull(),
++            any(),
++            any(),
++            eq(subscribeId),
++            eq(true));
++    mDut.onInitiateDataPathResponseSuccess(transactionId.getValue(), ndpId);
++    mMockLooper.dispatchAll();
++
++    // (6) Data path confirm and IP provisioning success
++    mDut.onDataPathConfirmNotification(
++        ndpId, peerDataPathMac, true, 0, null, List.of(AWARE_CHANNEL_INFO));
++    mMockLooper.dispatchAll();
++    verify(mIpClient).startProvisioning(any());
++    verify(mMockNative)
++        .enableAndConfigure(
++            transactionId.capture(),
++            eq(configRequest),
++            eq(false),
++            eq(true),
++            eq(false),
++            eq(false),
++            eq(false),
++            anyInt(),
++            anyInt());
++    mDut.onConfigSuccessResponse(transactionId.getValue());
++    mMockLooper.dispatchAll();
++
++    mIpClientCallback.onProvisioningSuccess(new LinkProperties());
++    mMockLooper.dispatchAll();
++
++    // (7) Verify registered NetworkAgent NetworkCapabilities
++    NetworkCapabilities nc = mDut.getNetworkCapabilities();
++    assertNotNull(nc);
++    assertTrue(nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI_AWARE));
++    assertTrue(nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_LOCAL_NETWORK));
++
++    // Assert that the network is restricted (NET_CAPABILITY_NOT_RESTRICTED removed)
++    assertFalse(
++        "NET_CAPABILITY_NOT_RESTRICTED must be removed for security isolation",
++        nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED));
++
++    // Assert allowedUids is strictly set to client1Uid (and excludes client2Uid)
++    assertEquals(Set.of(client1Uid), nc.getAllowedUids());
++
++    // Assert UIDs range is strictly scoped to client1Uid
++    assertEquals(Set.of(new android.util.Range<>(client1Uid, client1Uid)), nc.getUids());
++  }
+ }
+-- 
+2.56.1
+

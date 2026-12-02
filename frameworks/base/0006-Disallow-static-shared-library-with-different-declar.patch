@@ -1,0 +1,51 @@
+From 65700bd72e647d21ed5eaeb1b8c1bddc478c8843 Mon Sep 17 00:00:00 2001
+From: Sanjana Sunil <sanjanasunil@google.com>
+Date: Thu, 24 Sep 2026 10:42:45 -0700
+Subject: [PATCH 6/6] Disallow static shared library with different declaring
+ package name
+
+When installing a static shared library, check if an existing static library with the same name was declared by a different package. If the declaring package name does not match, reject the installation with INSTALL_FAILED_DUPLICATE_PACKAGE.
+
+Bug: b/527036926
+Test: atest InstallPackageHelperTest#installPackages_staticSharedLibraryWithDifferentDeclaringPackage_failsDuplicatePackage
+Flag: EXEMPT BUGFIX
+Merged-In: I72c0bf7bdf69d21698f6f325cbd68bf4ab893fa6
+Merged-In: I0cc30961aa577dda5c42223436cff2b9328001fa
+Change-Id: I72c0bf7bdf69d21698f6f325cbd68bf4ab893fa6
+(cherry picked from commit 996a5f9c0e903adebf97877d1009e2d982ae46c3)
+---
+ .../server/pm/InstallPackageHelper.java        | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/services/core/java/com/android/server/pm/InstallPackageHelper.java b/services/core/java/com/android/server/pm/InstallPackageHelper.java
+index 9a3d36a265b0..0c6867d13fa0 100644
+--- a/services/core/java/com/android/server/pm/InstallPackageHelper.java
++++ b/services/core/java/com/android/server/pm/InstallPackageHelper.java
+@@ -1883,6 +1883,24 @@ final class InstallPackageHelper {
+                 }
+             }
+ 
++            // TODO(b/565790848): Remove this check once static shared libs can use unique declaring
++            // package names.
++            if (parsedPackage.isStaticSharedLibrary()) {
++                WatchedLongSparseArray<SharedLibraryInfo> libraryInfos =
++                        mSharedLibraries.getSharedLibraryInfos(
++                                parsedPackage.getStaticSharedLibraryName());
++                if (libraryInfos != null && libraryInfos.size() > 0) {
++                    SharedLibraryInfo anyStaticLib = libraryInfos.valueAt(0);
++                    if (anyStaticLib.isStatic() && !anyStaticLib.getDeclaringPackage()
++                            .getPackageName().equals(parsedPackage.getManifestPackageName())) {
++                        throw new PrepareFailure(INSTALL_FAILED_DUPLICATE_PACKAGE,
++                                "The static library being installed has a different declaring"
++                                        + " package than existing static library with the same"
++                                        + " name");
++                    }
++                }
++            }
++
+             // To prevent a new package from being installed if its package name is
+             // already in use by an existing static library on the system.
+             final WatchedLongSparseArray<SharedLibraryInfo> staticLibInfos =
+-- 
+2.56.1
+

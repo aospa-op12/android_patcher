@@ -1,0 +1,48 @@
+From 6c9f9d5247dfd9ce057e48934beb046689e184f9 Mon Sep 17 00:00:00 2001
+From: Duy Truong <duytruong@google.com>
+Date: Sun, 24 May 2026 01:19:28 -0700
+Subject: [PATCH] apexd: Add source existence check before replacing files in
+ RestoreDataDirectory
+
+This fixes a vulnerability where an INSTALL_PACKAGES-only priv-app could
+desync RollbackManager and apexd, eventually triggering a rollback commit
+where apexd would unconditionally wipe /data/misc/apexdata/<module>/ and
+/data/misc_de/<U>/apexdata/<module>/ for every APEX in the train.
+
+This change adds an early-return to ReplaceFiles() if the source path does
+not exist, mirroring the installd-style access(from, F_OK) pattern to prevent
+the unconditional wipe-before-check vulnerability.
+
+Test: build
+Flag: EXEMPT BUGFIX
+Bug: 515033319
+
+Change-Id: I82e3ef6b99f5a37a8614411e8bf4fde60167ff27
+---
+ apexd/apexd_rollback_utils.h | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/apexd/apexd_rollback_utils.h b/apexd/apexd_rollback_utils.h
+index b4dffd2..3db800d 100644
+--- a/apexd/apexd_rollback_utils.h
++++ b/apexd/apexd_rollback_utils.h
+@@ -63,6 +63,16 @@ inline android::base::Result<void> ReplaceFiles(const std::string& from_path,
+   namespace fs = std::filesystem;
+ 
+   std::error_code error_code;
++  bool exists = fs::exists(from_path, error_code);
++  if (error_code) {
++    return android::base::Error() << "Failed to check if " << from_path
++                                  << " exists: " << error_code.message();
++  }
++  if (!exists) {
++    return android::base::Error()
++           << "Source path " << from_path << " does not exist";
++  }
++
+   fs::remove_all(to_path, error_code);
+   if (error_code) {
+     return android::base::Error() << "Failed to delete existing files at "
+-- 
+2.56.1
+

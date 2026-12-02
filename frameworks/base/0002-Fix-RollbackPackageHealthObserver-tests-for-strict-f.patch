@@ -1,0 +1,70 @@
+From 49e229b98f00e2e08dd1c0fb52e5eb2382ee526f Mon Sep 17 00:00:00 2001
+From: Harshit Mahajan <harshitmahajan@google.com>
+Date: Fri, 17 Jul 2026 16:15:11 -0700
+Subject: [PATCH 2/6] Fix RollbackPackageHealthObserver tests for strict
+ fallback gating
+
+With the recent hardening of RollbackPackageHealthObserver, the
+rollbackAllLowImpact fallback is strictly gated to crashes originating
+from persistent system apps or mainline modules.
+
+This CL mocks the crashing dummy packages in the test environment as
+persistent system apps, satisfying the new security boundaries and
+allowing the fallback logic to be tested.
+
+Bug: 514860871
+Test: atest RollbackPackageHealthObserverTest
+Flag: EXEMPT BUGFIX
+TAG=agy
+Change-Id: Icabf2c40aa6e374c7aa33625267756314ef16e93
+---
+ .../rollback/RollbackPackageHealthObserverTest.java  | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/services/tests/mockingservicestests/src/com/android/server/rollback/RollbackPackageHealthObserverTest.java b/services/tests/mockingservicestests/src/com/android/server/rollback/RollbackPackageHealthObserverTest.java
+index 93074276ed61..427637399811 100644
+--- a/services/tests/mockingservicestests/src/com/android/server/rollback/RollbackPackageHealthObserverTest.java
++++ b/services/tests/mockingservicestests/src/com/android/server/rollback/RollbackPackageHealthObserverTest.java
+@@ -482,6 +482,9 @@ public class RollbackPackageHealthObserverTest {
+                 List.of(rollbackInfo1, rollbackInfo2));
+         when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
+         when(mMockPackageManager.getModuleInfo(any(), eq(0))).thenReturn(null);
++        ApplicationInfo appCInfo = new ApplicationInfo();
++        appCInfo.flags = ApplicationInfo.FLAG_PERSISTENT | ApplicationInfo.FLAG_SYSTEM;
++        when(mMockPackageManager.getApplicationInfo(anyString(), anyInt())).thenReturn(appCInfo);
+ 
+         observer.onExecuteHealthCheckMitigation(appBFrom, PackageWatchdog.FAILURE_REASON_APP_CRASH,
+                 1);
+@@ -527,6 +530,9 @@ public class RollbackPackageHealthObserverTest {
+                 List.of(rollbackInfo1, rollbackInfo2));
+         when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
+         when(mMockPackageManager.getModuleInfo(any(), eq(0))).thenReturn(null);
++        ApplicationInfo appBInfo = new ApplicationInfo();
++        appBInfo.flags = ApplicationInfo.FLAG_PERSISTENT | ApplicationInfo.FLAG_SYSTEM;
++        when(mMockPackageManager.getApplicationInfo(anyString(), anyInt())).thenReturn(appBInfo);
+ 
+         observer.onExecuteHealthCheckMitigation(failedPackage,
+                 PackageWatchdog.FAILURE_REASON_APP_CRASH, 1);
+@@ -628,6 +634,9 @@ public class RollbackPackageHealthObserverTest {
+                 List.of(rollbackInfo1, rollbackInfo2));
+         when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
+         when(mMockPackageManager.getModuleInfo(any(), eq(0))).thenReturn(null);
++        ApplicationInfo appCInfo2 = new ApplicationInfo();
++        appCInfo2.flags = ApplicationInfo.FLAG_PERSISTENT | ApplicationInfo.FLAG_SYSTEM;
++        when(mMockPackageManager.getApplicationInfo(anyString(), anyInt())).thenReturn(appCInfo2);
+ 
+         observer.onExecuteHealthCheckMitigation(failedPackage,
+                 PackageWatchdog.FAILURE_REASON_APP_CRASH, 1);
+@@ -970,6 +979,9 @@ public class RollbackPackageHealthObserverTest {
+                 List.of(rollbackInfo1, rollbackInfo2));
+         when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
+         when(mMockPackageManager.getModuleInfo(any(), eq(0))).thenReturn(null);
++        ApplicationInfo appCInfo3 = new ApplicationInfo();
++        appCInfo3.flags = ApplicationInfo.FLAG_PERSISTENT | ApplicationInfo.FLAG_SYSTEM;
++        when(mMockPackageManager.getApplicationInfo(anyString(), anyInt())).thenReturn(appCInfo3);
+ 
+         observer.onExecuteHealthCheckMitigation(failedPackage,
+                 PackageWatchdog.FAILURE_REASON_APP_CRASH, 1);
+-- 
+2.56.1
+

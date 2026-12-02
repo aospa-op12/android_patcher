@@ -1,0 +1,142 @@
+From 3dda8ea52228377a938cea62955e43337c38c4e0 Mon Sep 17 00:00:00 2001
+From: Varad Vanga <varadv@google.com>
+Date: Tue, 1 Sep 2026 09:21:47 +0000
+Subject: [PATCH 1/2] Prevent OOB write and OOB read in NFCEE discovery request
+
+In nfa_ee_build_discover_req_evt, the loop bound checked
+xx < NFA_EE_NUM_ECBS (8), but wrote to ee_disc_info which only has
+capacity for NFA_EE_MAX_EE_SUPPORTED - 1 (6) entries. When more than 6
+ECBs are active, this caused an out-of-bounds write to
+p_evt_data->ee_disc_info and set num_ee > 6.
+
+Subsequently, RoutingManager::updateEeTechRouteSetting and
+RoutingManager::nfaEeCallback iterated up to localEeInfo.num_ee,
+reading past the bounds of localEeInfo.ee_disc_info on the stack and
+tripping Clang's -fsanitize=bounds trap (SIGTRAP / DoS).
+
+This commit resolves the issue by:
+1. Adding a capacity check (p_evt_data->num_ee < max_disc_info) to the
+   loop condition in nfa_ee_build_discover_req_evt, preventing buffer
+   overflow when excessive ECBs are active.
+2. Clamping loop iterations in RoutingManager::updateEeTechRouteSetting
+   and RoutingManager::nfaEeCallback to the capacity of ee_disc_info to
+   defensively prevent any out-of-bounds stack reads.
+3. Adding unit tests in libnfc-nci-tests and libnfc-nci-jni-tests to
+   exercise both buffer clamping behaviors.
+
+Test: atest libnfc-nci-tests && atest libnfc-nci-jni-tests
+Test: atest CtsNfcTestCases
+Test: atest NfcNciUnitTests
+Bug: 522366268
+Flag: EXEMPT BUGFIX
+CONV=9ce9b4fa-042c-4271-a36a-e5ddf018f27c
+
+Change-Id: I10fbe31619612d4131d81c0cb2e5396a1baef9c5
+(cherry picked from commit c19f7388e0ea49af2d50a4223ec5ecd2b56da96a)
+---
+ NfcNci/nci/jni/RoutingManager.cpp       | 16 ++++++++++++--
+ libnfc-nci/src/nfa/ee/nfa_ee_act.cc     |  6 +++++-
+ libnfc-nci/tests/src/nfa_ee_api_test.cc | 28 +++++++++++++++++++++++++
+ 3 files changed, 47 insertions(+), 3 deletions(-)
+
+diff --git a/NfcNci/nci/jni/RoutingManager.cpp b/NfcNci/nci/jni/RoutingManager.cpp
+index 2c79810..0942d0b 100755
+--- a/NfcNci/nci/jni/RoutingManager.cpp
++++ b/NfcNci/nci/jni/RoutingManager.cpp
+@@ -22,6 +22,8 @@
+ // Redefined by android-base headers.
+ #undef ATTRIBUTE_UNUSED
+ 
++#include <algorithm>
++
+ #include <android-base/logging.h>
+ #include <android-base/stringprintf.h>
+ #include <nativehelper/JNIHelp.h>
+@@ -1148,7 +1150,12 @@ tNFA_TECHNOLOGY_MASK RoutingManager::updateEeTechRouteSetting() {
+ 
+   tNFA_STATUS nfaStat;
+ 
+-  for (uint8_t i = 0; i < localEeInfo.num_ee; i++) {
++  const size_t maxEe =
++      sizeof(localEeInfo.ee_disc_info) / sizeof(localEeInfo.ee_disc_info[0]);
++  const uint8_t count =
++      std::min(localEeInfo.num_ee, static_cast<uint8_t>(maxEe));
++
++  for (uint8_t i = 0; i < count; i++) {
+     tNFA_HANDLE eeHandle = localEeInfo.ee_disc_info[i].ee_handle;
+     tNFA_TECHNOLOGY_MASK seTechMask = 0;
+ 
+@@ -1340,7 +1347,12 @@ void RoutingManager::nfaEeCallback(tNFA_EE_EVT event,
+       sEeInfoMutex.lock();
+       memcpy(&routingManager.mEeInfo, &eventData->discover_req,
+              sizeof(routingManager.mEeInfo));
+-      for (int i = 0; i < eventData->discover_req.num_ee; i++) {
++      const size_t maxEe = sizeof(eventData->discover_req.ee_disc_info) /
++                           sizeof(eventData->discover_req.ee_disc_info[0]);
++      const int count =
++          std::min(static_cast<int>(eventData->discover_req.num_ee),
++                   static_cast<int>(maxEe));
++      for (int i = 0; i < count; i++) {
+         LOG(DEBUG) << StringPrintf(
+             "%s: NFA_EE_DISCOVER_REQ_EVT; nfceeId=0x%X; la_proto=0x%X, "
+             "lb_proto=0x%x, lf_proto=0x%x",
+diff --git a/libnfc-nci/src/nfa/ee/nfa_ee_act.cc b/libnfc-nci/src/nfa/ee/nfa_ee_act.cc
+index be9cb09..3ad62c1 100644
+--- a/libnfc-nci/src/nfa/ee/nfa_ee_act.cc
++++ b/libnfc-nci/src/nfa/ee/nfa_ee_act.cc
+@@ -2365,8 +2365,12 @@ static void nfa_ee_build_discover_req_evt(tNFA_EE_DISCOVER_REQ* p_evt_data) {
+   p_evt_data->num_ee = 0;
+   p_cb = nfa_ee_cb.ecb;
+   p_info = p_evt_data->ee_disc_info;
++  const size_t max_disc_info =
++      sizeof(p_evt_data->ee_disc_info) / sizeof(p_evt_data->ee_disc_info[0]);
+ 
+-  for (xx = 0; xx < nfa_ee_cb.cur_ee && xx < NFA_EE_NUM_ECBS; xx++, p_cb++) {
++  for (xx = 0; xx < nfa_ee_cb.cur_ee && xx < NFA_EE_NUM_ECBS &&
++               p_evt_data->num_ee < max_disc_info;
++       xx++, p_cb++) {
+     if ((p_cb->ee_status & NFA_EE_STATUS_INT_MASK) ||
+         ((p_cb->ee_status != NFA_EE_STATUS_ACTIVE) &&
+          (p_cb->ee_status !=
+diff --git a/libnfc-nci/tests/src/nfa_ee_api_test.cc b/libnfc-nci/tests/src/nfa_ee_api_test.cc
+index c47c165..ba8c32e 100644
+--- a/libnfc-nci/tests/src/nfa_ee_api_test.cc
++++ b/libnfc-nci/tests/src/nfa_ee_api_test.cc
+@@ -112,6 +112,34 @@ TEST_F(NfaEeApiTest, NFA_EeRegisterNormal) {
+   EXPECT_EQ(status, NFA_STATUS_OK);
+ }
+ 
++TEST_F(NfaEeApiTest, NfaEeApiRegisterExcessiveActiveEcbs) {
++  memset(&nfa_ee_cb, 0, sizeof(nfa_ee_cb));
++  for (size_t i = 0; i < NFA_EE_NUM_ECBS; ++i) {
++    nfa_ee_cb.ecb[i].nfcee_id = i + 1;
++    nfa_ee_cb.ecb[i].ee_status = NFA_EE_STATUS_ACTIVE;
++  }
++  nfa_ee_cb.cur_ee = NFA_EE_NUM_ECBS;
++
++  // Function-local statics are initialized only once per process, so reset the
++  // value explicitly in case this test runs more than once in the same process.
++  static uint8_t reported_num_ee;
++  reported_num_ee = 0;
++  tNFA_EE_CBACK* mock_callback = [](tNFA_EE_EVT event,
++                                    tNFA_EE_CBACK_DATA* p_data) {
++    if (event == NFA_EE_DISCOVER_REQ_EVT && p_data) {
++      reported_num_ee = p_data->discover_req.num_ee;
++    }
++  };
++
++  tNFA_EE_MSG msg = {};
++  msg.ee_register.p_cback = mock_callback;
++  nfa_ee_api_register(&msg);
++
++  const size_t max_disc_info = sizeof(tNFA_EE_DISCOVER_REQ::ee_disc_info) /
++                               sizeof(tNFA_EE_DISCOVER_REQ::ee_disc_info[0]);
++  EXPECT_EQ(reported_num_ee, max_disc_info);
++}
++
+ // Tests for NFA_EeDeregister
+ TEST_F(NfaEeApiTest, NFA_EeDeregister) {
+   memset(&nfa_ee_cb, 0, sizeof(nfa_ee_cb));
+-- 
+2.56.1
+

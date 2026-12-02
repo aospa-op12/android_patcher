@@ -1,0 +1,87 @@
+From 04a98421a007c734786f048e60959c51574ba368 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Marc=20B=C3=A4chinger?= <bachinger@google.com>
+Date: Fri, 11 Sep 2026 14:10:42 +0000
+Subject: [PATCH] Reland "Block PCC processes from publishing MediaSession2 and
+ token retrieval"
+
+This reverts commit 85c32ddb81199f8ded161806f16342ae19dfd432.
+
+Reason for revert: Relanding with CTS test fix for
+MediaSessionManagerTest.
+
+TAG=agy
+CONV=1d632836-0f93-484f-9209-a81e0155be95
+
+Bug: 514738597
+Test: atest CtsMediaSessionTestCases:android.media.session.cts.MediaSessionManagerTest
+Flag: EXEMPT BUGFIX
+Low-Coverage-Reason: Vulnerability fix. b/557249644: MediaSession2 subject for removal
+Cherrypick-From: https://googleplex-android-review.googlesource.com/q/commit:4fcc9edf6360da16c97ad7082140e29f14640063
+Merged-In: I40e0b5609a2e88cb63b760456917667c43df7be7
+Change-Id: I40e0b5609a2e88cb63b760456917667c43df7be7
+---
+ .../media/MediaCommunicationService.java      | 27 +++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/apex/service/java/com/android/server/media/MediaCommunicationService.java b/apex/service/java/com/android/server/media/MediaCommunicationService.java
+index e96d827..c4192fb 100644
+--- a/apex/service/java/com/android/server/media/MediaCommunicationService.java
++++ b/apex/service/java/com/android/server/media/MediaCommunicationService.java
+@@ -43,6 +43,7 @@ import android.os.Process;
+ import android.os.RemoteException;
+ import android.os.UserHandle;
+ import android.os.UserManager;
++import android.util.EventLog;
+ import android.util.Log;
+ import android.util.SparseArray;
+ import android.util.SparseIntArray;
+@@ -320,6 +321,15 @@ public class MediaCommunicationService extends SystemService {
+             final long token = Binder.clearCallingIdentity();
+ 
+             try {
++                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
++                        && Process.isPrivateComputeCoreUid(uid)) {
++                    EventLog.writeEvent(
++                            0x534e4554,
++                            "514738597",
++                            uid,
++                            "PCC media session 2 publication attempt");
++                    throw new SecurityException("PCC processes may not publish a MediaSession2");
++                }
+                 if (DEBUG) {
+                     Log.d(TAG, "Session2 is created " + sessionToken);
+                 }
+@@ -392,6 +402,10 @@ public class MediaCommunicationService extends SystemService {
+             try {
+                 // Check that they can make calls on behalf of the user and get the final user id
+                 int resolvedUserId = handleIncomingUser(pid, uid, userId, null);
++                if (!hasMediaControlPermission(pid, uid)
++                        && !hasEnabledNotificationListener(resolvedUserId, uid)) {
++                    throw new SecurityException("Caller must be a trusted media controller or NLS");
++                }
+                 ArrayList<Session2Token> result;
+                 synchronized (mLock) {
+                     result = getSession2TokensLocked(resolvedUserId);
+@@ -488,6 +502,19 @@ public class MediaCommunicationService extends SystemService {
+             return false;
+         }
+ 
++        private boolean hasEnabledNotificationListener(int callingUserId, int controllerUid) {
++            String[] packages = mContext.getPackageManager().getPackagesForUid(controllerUid);
++            if (packages == null) {
++                return false;
++            }
++            for (String packageName : packages) {
++                if (hasEnabledNotificationListener(callingUserId, packageName, controllerUid)) {
++                    return true;
++                }
++            }
++            return false;
++        }
++
+         // Handles incoming user by checking whether the caller has permission to access the
+         // given user id's information or not. Permission is not necessary if the given user id is
+         // equal to the caller's user id, but if not, the caller needs to have the
+-- 
+2.56.1
+

@@ -1,0 +1,63 @@
+From 92dd1e9074bb2146b9dab8a672ac04201871001e Mon Sep 17 00:00:00 2001
+From: Diya Bera <diyab@google.com>
+Date: Mon, 20 Jul 2026 16:58:58 +0000
+Subject: [PATCH 4/6] Ensure stale successful face auth cannot bypass SLD
+
+Make sure that successful face auth occurred after secure lock device
+auth content view is initialized.
+
+Bug: 517378821
+Test: atest StsHostTestCases:android.security.sts.Bug_517378821
+Test: Manual - unlock keyguard using face, enable SLD, enter PIN, ensure
+that biometrics is not authenticated
+Flag: EXEMPT CVE_FIX
+
+Change-Id: I4f8d92ae713f42e6cadd2e9596b09b99547746fb
+---
+ .../SecureLockDeviceBiometricAuthContentViewModel.kt     | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/securelockdevice/ui/viewmodel/SecureLockDeviceBiometricAuthContentViewModel.kt b/packages/SystemUI/src/com/android/systemui/securelockdevice/ui/viewmodel/SecureLockDeviceBiometricAuthContentViewModel.kt
+index a9d0208b504f..ee00a8f0ca18 100644
+--- a/packages/SystemUI/src/com/android/systemui/securelockdevice/ui/viewmodel/SecureLockDeviceBiometricAuthContentViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/securelockdevice/ui/viewmodel/SecureLockDeviceBiometricAuthContentViewModel.kt
+@@ -17,6 +17,7 @@
+ package com.android.systemui.securelockdevice.ui.viewmodel
+ 
+ import android.hardware.biometrics.BiometricPrompt
++import android.os.SystemClock
+ import android.security.Flags.secureLockDevice
+ import android.util.Log
+ import android.view.accessibility.AccessibilityManager
+@@ -198,6 +199,8 @@ constructor(
+ 
+     private var lastAnimatedFaceAuthSuccessTime: Long? by mutableStateOf(null)
+ 
++    private var activationTime: Long = 0
++
+     private var displayErrorJob: Job? = null
+ 
+     // When a11y enabled, increase message delay to ensure messages get read
+@@ -382,7 +385,10 @@ constructor(
+         // after authenticating a user's face but before the user confirmation)
+         launch {
+             faceSuccessStatus.debounce(DEBOUNCE_FACE_AUTH_SUCCESS_MS).collectLatest {
+-                if (it.createdAt != secureLockDeviceInteractor.lastProcessedFaceAuthSuccessTime) {
++                if (
++                    it.createdAt >= activationTime &&
++                        it.createdAt != secureLockDeviceInteractor.lastProcessedFaceAuthSuccessTime
++                ) {
+                     showAuthenticated(modality = BiometricModality.Face)
+                     lastAnimatedFaceAuthSuccessTime = it.createdAt
+                 }
+@@ -467,6 +473,7 @@ constructor(
+      * Called to activate the view model and start listening for biometric authentication events.
+      */
+     override suspend fun onActivated(): Nothing {
++        activationTime = SystemClock.elapsedRealtime()
+         coroutineScope {
+             launch {
+                 requiresStrongBiometricAuthForSecureLockDevice.pairwise(false).collect { (prev, cur)
+-- 
+2.56.1
+

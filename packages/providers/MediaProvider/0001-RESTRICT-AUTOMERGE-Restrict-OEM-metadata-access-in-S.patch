@@ -1,0 +1,456 @@
+From 9528c9d54c9d6edefc9b723142ede73da466879d Mon Sep 17 00:00:00 2001
+From: Riya Maheshwari <riyamaheshwri@google.com>
+Date: Mon, 15 Jun 2026 11:47:55 +0000
+Subject: [PATCH] RESTRICT AUTOMERGE Restrict OEM metadata access in SQL query
+ clauses
+
+* Return empty results if OEM metadata column is used in SQL
+  SELECTION, GROUP_BY, or HAVING clauses.
+* Replace OEM metadata column with NULL in the SORT_ORDER clause
+  instead of blocking the SQL query.
+* Ensure column name matching is case-insensitive for both uppercase
+  and lowercase variations.
+
+Bug: 517378591
+Test: atest MediaProviderTests
+Flag: EXEMPT BUGFIX
+Change-Id: I0af4c92091de159c4b239f7d12908ae1d3b64d9d
+---
+ .../providers/media/MediaProvider.java        | 165 ++++++++++-------
+ .../media/util/SQLiteQueryBuilder.java        |   2 +-
+ .../providers/media/MediaProviderTest.java    | 168 ++++++++++++++++++
+ 3 files changed, 266 insertions(+), 69 deletions(-)
+
+diff --git a/src/com/android/providers/media/MediaProvider.java b/src/com/android/providers/media/MediaProvider.java
+index 1876d84..51775bd 100644
+--- a/src/com/android/providers/media/MediaProvider.java
++++ b/src/com/android/providers/media/MediaProvider.java
+@@ -4606,11 +4606,7 @@ public class MediaProvider extends ContentProvider {
+             return false;
+         }
+ 
+-        Pattern pattern = FILTER_COLUMN_PATTERNS.get(columnToFilter);
+-        if (pattern == null) {
+-            pattern = Pattern.compile("\\b" + Pattern.quote(columnToFilter) + "\\b",
+-                    Pattern.CASE_INSENSITIVE);
+-        }
++        Pattern pattern = getColumnPattern(columnToFilter);
+         return pattern.matcher(projElement).find();
+     }
+ 
+@@ -7123,74 +7119,86 @@ public class MediaProvider extends ContentProvider {
+             appendWhereStandalone(qb, ownerPackageMatchClause);
+         }
+ 
+-        filterGeolocationClauses(qb, extras, type);
++        if (!isCallingPackageSelf()) {
++            List<String> columnsToFilter = new ArrayList<>();
++            if (indexMediaLatitudeLongitude()) {
++                columnsToFilter.add(LATITUDE);
++                columnsToFilter.add(LONGITUDE);
++            }
++            if (!mCallingIdentity.get().checkCallingPermissionOemMetadata()) {
++                columnsToFilter.add(OEM_METADATA);
++            }
++            if (!columnsToFilter.isEmpty()) {
++                filterClausesForRestrictedColumns(qb, extras, type, columnsToFilter);
++            }
++        }
+ 
+         return qb;
+     }
+ 
+     /**
+-     * Prevent a query from returning results if the selection clauses query on latitude and
+-     * longitude. Only return results if these columns are present in the sort clause to avoid
+-     * breaking any existing usage but return them in any arbitrary fashion instead of actually
+-     * sorting them.
++     * Prevent a query from returning results if the selection clauses query on restricted columns
++     * like latitude, longitude and OEM metadata. Only return results if these columns are present
++     * in the sort clause to avoid breaking any existing usage but return them in any arbitrary
++     * fashion instead of actually sorting them.
+      */
+-    private void filterGeolocationClauses(@NonNull SQLiteQueryBuilder qb, @NonNull Bundle extras,
+-            int type) {
+-        if (!indexMediaLatitudeLongitude() || isCallingPackageSelf()) {
+-                return;
+-        }
+-
+-        List<String> filterClauses = getClausesForFilteringGeolocationData(extras, type);
++    private void filterClausesForRestrictedColumns(@NonNull SQLiteQueryBuilder qb,
++            @NonNull Bundle extras, int type, List<String> columnsToFilter) {
++        List<String> filterClauses = getClausesContainingRestrictedColumns(extras, type,
++                columnsToFilter);
+ 
+         if (filterClauses.isEmpty()) {
+-                return;
++            return;
+         }
+ 
+-        if (filterClauses.contains(QUERY_ARG_SQL_SELECTION) || filterClauses.contains(
+-                QUERY_ARG_SQL_HAVING) || filterClauses.contains(QUERY_ARG_SQL_GROUP_BY)) {
+-            // Don't return any results if the location metadata columns are queried in the
+-            // selection clauses
+-            final String geolocationClause = "FALSE";
+-            appendWhereStandalone(qb, geolocationClause);
++        if (filterClauses.contains(QUERY_ARG_SQL_SELECTION)
++                || filterClauses.contains(QUERY_ARG_SQL_HAVING)
++                || filterClauses.contains(QUERY_ARG_SQL_GROUP_BY)) {
++            // Don't return any results if the sensitive columns are queried
++            // in the selection clauses
++            appendWhereStandalone(qb, "FALSE");
+         } else if (filterClauses.contains(QUERY_ARG_SQL_SORT_ORDER)) {
+-            // Do not sort query results if the sort clause includes location metadata columns
++            // Do not sort query results if the sort clause includes sensitive columns
+             String sortArgs = extras.getString(QUERY_ARG_SQL_SORT_ORDER);
+             if (sortArgs != null) {
+-                sortArgs = sortArgs.replaceAll("(?i)\\b" + LATITUDE + "\\b", "NULL");
+-                sortArgs = sortArgs.replaceAll("(?i)\\b" + LONGITUDE + "\\b", "NULL");
++                qb.enforceStrictGrammar(null, null, null, sortArgs, null);
++                for (String column : columnsToFilter) {
++                    Pattern pattern = getColumnPattern(column);
++                    sortArgs = pattern.matcher(sortArgs).replaceAll("NULL");
++                }
+                 extras.putString(QUERY_ARG_SQL_SORT_ORDER, sortArgs);
+             }
+         }
+     }
+ 
+-    private List<String> getClausesForFilteringGeolocationData(
+-            Bundle queryArgs, int type) {
++    private List<String> getClausesContainingRestrictedColumns(
++            Bundle queryArgs, int type, List<String> columnsToFilter) {
+         if (type == TYPE_QUERY) {
+-            return getClausesForFilteringGeolocationData(queryArgs);
++            return getClausesContainingRestrictedColumns(queryArgs, columnsToFilter);
+         }
+         return List.of();
+     }
+ 
+-    private List<String> getClausesForFilteringGeolocationData(Bundle queryArgs) {
+-        final String selection = queryArgs.getString(QUERY_ARG_SQL_SELECTION, "")
+-                .toLowerCase(Locale.ROOT);
+-        final String groupBy = queryArgs.getString(QUERY_ARG_SQL_GROUP_BY, "")
+-                .toLowerCase(Locale.ROOT);
+-        final String sort = queryArgs.getString(QUERY_ARG_SQL_SORT_ORDER, "")
+-                .toLowerCase(Locale.ROOT);
+-        final String having = queryArgs.getString(QUERY_ARG_SQL_HAVING, "")
+-                .toLowerCase(Locale.ROOT);
++    private List<String> getClausesContainingRestrictedColumns(
++            Bundle queryArgs, List<String> columnsToFilter) {
++        final String selection = queryArgs.getString(QUERY_ARG_SQL_SELECTION, "");
++        final String groupBy = queryArgs.getString(QUERY_ARG_SQL_GROUP_BY, "");
++        final String sort = queryArgs.getString(QUERY_ARG_SQL_SORT_ORDER, "");
++        final String having = queryArgs.getString(QUERY_ARG_SQL_HAVING, "");
+ 
+         List<String> filteringClauses = new ArrayList<>();
+-        if (sort.contains(LATITUDE) || sort.contains(LONGITUDE)) {
+-            filteringClauses.add(QUERY_ARG_SQL_SORT_ORDER);
+-        }
+-        if (selection.contains(LATITUDE) || selection.contains(LONGITUDE)
+-                || groupBy.contains(LATITUDE) || groupBy.contains(LONGITUDE)
+-                || having.contains(LATITUDE) || having.contains(LONGITUDE)) {
+-            filteringClauses.add(QUERY_ARG_SQL_SELECTION);
+-            filteringClauses.add(QUERY_ARG_SQL_GROUP_BY);
+-            filteringClauses.add(QUERY_ARG_SQL_HAVING);
++        for (String column : columnsToFilter) {
++            if (containsWord(selection, column)
++                    || containsWord(groupBy, column)
++                    || containsWord(having, column)) {
++                filteringClauses.add(QUERY_ARG_SQL_SELECTION);
++                filteringClauses.add(QUERY_ARG_SQL_GROUP_BY);
++                filteringClauses.add(QUERY_ARG_SQL_HAVING);
++                return filteringClauses;
++            } else if (!filteringClauses.contains(QUERY_ARG_SQL_SORT_ORDER)
++                    && containsWord(sort, column)) {
++                filteringClauses.add(QUERY_ARG_SQL_SORT_ORDER);
++            }
+         }
+         return filteringClauses;
+     }
+@@ -7201,17 +7209,16 @@ public class MediaProvider extends ContentProvider {
+     }
+ 
+     private boolean containsOwnerPackageName(Bundle queryArgs) {
+-        final String selection = queryArgs.getString(QUERY_ARG_SQL_SELECTION, "")
+-                .toLowerCase(Locale.ROOT);
+-        final String groupBy = queryArgs.getString(QUERY_ARG_SQL_GROUP_BY, "")
+-                .toLowerCase(Locale.ROOT);
+-        final String sort = queryArgs.getString(QUERY_ARG_SQL_SORT_ORDER, "")
+-                .toLowerCase(Locale.ROOT);
+-        final String having = queryArgs.getString(QUERY_ARG_SQL_HAVING, "")
+-                .toLowerCase(Locale.ROOT);
+ 
+-        return selection.contains(OWNER_PACKAGE_NAME) || groupBy.contains(OWNER_PACKAGE_NAME)
+-                || sort.contains(OWNER_PACKAGE_NAME) || having.contains(OWNER_PACKAGE_NAME);
++        final String selection = queryArgs.getString(QUERY_ARG_SQL_SELECTION, "");
++        final String groupBy = queryArgs.getString(QUERY_ARG_SQL_GROUP_BY, "");
++        final String sort = queryArgs.getString(QUERY_ARG_SQL_SORT_ORDER, "");
++        final String having = queryArgs.getString(QUERY_ARG_SQL_HAVING, "");
++
++        return containsWord(selection, OWNER_PACKAGE_NAME)
++                || containsWord(groupBy, OWNER_PACKAGE_NAME)
++                || containsWord(sort, OWNER_PACKAGE_NAME)
++                || containsWord(having, OWNER_PACKAGE_NAME);
+     }
+ 
+     private void appendAccessCheckQuery(@NonNull SQLiteQueryBuilder qb, boolean forWrite,
+@@ -13556,19 +13563,41 @@ public class MediaProvider extends ContentProvider {
+         sPlacementColumns.add(MediaStore.MediaColumns.DATE_EXPIRES);
+     }
+ 
++    /**
++     * Creates a regex pattern matching a SQL column reference, including an optional table
++     * prefix and identifier escaping/quoting.
++     * Components:
++     * <ul>
++     *   <li>{@code tablePrefix}: Optionally matches a table qualifier followed by a dot
++     *       (e.g., {@code files.}, {@code [images].}, or {@code "files".}).</li>
++     *   <li>{@code colRef}: Matches the target column name either enclosed in square brackets
++     *       ({@code [col]}), backticks ({@code `col`}), double quotes ({@code "col"}), or as a bare
++     *       word-bounded identifier ({@code \bcol\b}).</li>
++     * </ul>
++     */
++    private static Pattern createColumnPattern(String column) {
++        String quotedCol = Pattern.quote(column);
++        // Optional table qualifier: e.g., "files.", "[images].", "\"files\"."
++        String tablePrefix = "(?:(?:\\[\\w+\\]|`\\w+`|\"\\w+\"|\\b\\w+)\\s*\\.\\s*)?";
++        // Column identifier: e.g., "[col]", "`col`", "\"col\"", or bare "\bcol\b"
++        String colRef = "(?:\\[" + quotedCol + "\\]|`" + quotedCol + "`|\"" + quotedCol
++                + "\"|\\b" + quotedCol + "\\b)";
++        return Pattern.compile(tablePrefix + colRef, Pattern.CASE_INSENSITIVE);
++    }
++
+     private static final Map<String, Pattern> FILTER_COLUMN_PATTERNS = Map.of(
+-            LATITUDE, Pattern.compile("\\b" + Pattern.quote(LATITUDE) + "\\b",
+-                    Pattern.CASE_INSENSITIVE),
+-            LONGITUDE, Pattern.compile("\\b" + Pattern.quote(LONGITUDE) + "\\b",
+-                    Pattern.CASE_INSENSITIVE),
+-            OEM_METADATA, Pattern.compile("\\b" + Pattern.quote(OEM_METADATA) + "\\b",
+-                    Pattern.CASE_INSENSITIVE),
+-            OWNER_PACKAGE_NAME, Pattern.compile("\\b" + Pattern.quote(OWNER_PACKAGE_NAME) + "\\b",
+-                    Pattern.CASE_INSENSITIVE),
+-            _SPECIAL_FORMAT, Pattern.compile("\\b" + Pattern.quote(_SPECIAL_FORMAT) + "\\b",
+-                    Pattern.CASE_INSENSITIVE)
++            LATITUDE, createColumnPattern(LATITUDE),
++            LONGITUDE, createColumnPattern(LONGITUDE),
++            OEM_METADATA, createColumnPattern(OEM_METADATA),
++            OWNER_PACKAGE_NAME, createColumnPattern(OWNER_PACKAGE_NAME),
++            _SPECIAL_FORMAT, createColumnPattern(_SPECIAL_FORMAT)
+     );
+ 
++    private static Pattern getColumnPattern(@NonNull String column) {
++        final Pattern pattern = FILTER_COLUMN_PATTERNS.get(column);
++        return pattern != null ? pattern : createColumnPattern(column);
++    }
++
+     /**
+      * Matches SQL alias clauses at the end of a projection column expression.
+      * Components:
+diff --git a/src/com/android/providers/media/util/SQLiteQueryBuilder.java b/src/com/android/providers/media/util/SQLiteQueryBuilder.java
+index df33e76..4408b45 100644
+--- a/src/com/android/providers/media/util/SQLiteQueryBuilder.java
++++ b/src/com/android/providers/media/util/SQLiteQueryBuilder.java
+@@ -829,7 +829,7 @@ public class SQLiteQueryBuilder {
+     }
+ 
+     @VisibleForTesting
+-    void enforceStrictGrammar(@Nullable String selection, @Nullable String groupBy,
++    public void enforceStrictGrammar(@Nullable String selection, @Nullable String groupBy,
+             @Nullable String having, @Nullable String sortOrder, @Nullable String limit) {
+         SQLiteTokenizer.tokenize(selection, SQLiteTokenizer.OPTION_NONE,
+                 this::enforceStrictToken);
+diff --git a/tests/src/com/android/providers/media/MediaProviderTest.java b/tests/src/com/android/providers/media/MediaProviderTest.java
+index 218c552..40f2c4a 100644
+--- a/tests/src/com/android/providers/media/MediaProviderTest.java
++++ b/tests/src/com/android/providers/media/MediaProviderTest.java
+@@ -21,6 +21,7 @@ import static android.content.ContentResolver.QUERY_ARG_SQL_HAVING;
+ import static android.provider.MediaStore.getGeneration;
+ 
+ import static com.android.providers.media.DatabaseHelper.EXTERNAL_DATABASE_NAME;
++import static com.android.providers.media.flags.Flags.FLAG_ENABLE_OEM_METADATA;
+ import static com.android.providers.media.scan.MediaScannerTest.stage;
+ import static com.android.providers.media.util.FileUtils.extractDisplayName;
+ import static com.android.providers.media.util.FileUtils.extractRelativePath;
+@@ -37,6 +38,7 @@ import static org.junit.Assert.assertFalse;
+ import static org.junit.Assert.assertNotEquals;
+ import static org.junit.Assert.assertNotNull;
+ import static org.junit.Assert.assertNull;
++import static org.junit.Assert.assertThrows;
+ import static org.junit.Assert.assertTrue;
+ import static org.junit.Assert.fail;
+ import static org.junit.Assume.assumeTrue;
+@@ -2780,4 +2782,170 @@ public class MediaProviderTest {
+             file.delete();
+         }
+     }
++
++    @Test
++    @RequiresFlagsEnabled(FLAG_ENABLE_OEM_METADATA)
++    public void testQueryingOemMetadataInSelectionShouldReturnEmptyCursor() throws Exception {
++        String[] projection = new String[] {
++                ImageColumns._ID,
++                ImageColumns.DISPLAY_NAME
++        };
++
++        String selection = MediaColumns.OEM_METADATA + " = ?";
++        String[] selectionArgs = new String[]{"some_val"};
++
++        final File downloads = Environment.getExternalStoragePublicDirectory(
++                Environment.DIRECTORY_DOWNLOADS);
++        File file = stage(R.raw.lg_g4_iso_800_jpg,
++                new File(downloads, "test" + System.nanoTime() + ".jpg"));
++        Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
++
++        try (Cursor cursor = sContentResolver.query(testFileUri, projection,
++                selection, selectionArgs , /* sortOrder */ null)) {
++            assertNotNull(cursor);
++            // Should not return any results
++            assertThat(cursor.getCount()).isEqualTo(0);
++        } finally {
++            // Clean-up
++            file.delete();
++        }
++    }
++
++    @Test
++    @RequiresFlagsEnabled(FLAG_ENABLE_OEM_METADATA)
++    public void testQueryingOemMetadataInSelectionAndOrderByShouldReturnEmptyCursor()
++            throws Exception {
++        String[] projection = new String[] {
++                ImageColumns._ID,
++                ImageColumns.DISPLAY_NAME
++        };
++
++        String selection = MediaColumns.OEM_METADATA + " = ?";
++        String[] selectionArgs = new String[]{"some_val"};
++        String sortOrder = MediaColumns.OEM_METADATA + " DESC";
++
++        final File downloads = Environment.getExternalStoragePublicDirectory(
++                Environment.DIRECTORY_DOWNLOADS);
++        File file = stage(R.raw.lg_g4_iso_800_jpg,
++                new File(downloads, "test" + System.nanoTime() + ".jpg"));
++        Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
++
++        try (Cursor cursor = sContentResolver.query(testFileUri, projection,
++                selection, selectionArgs, sortOrder)) {
++            assertNotNull(cursor);
++            // Should not return any results and sortOrder should also be scrubbed without error
++            assertThat(cursor.getCount()).isEqualTo(0);
++        } finally {
++            // Clean-up
++            file.delete();
++        }
++    }
++
++    @Test
++    @RequiresFlagsEnabled(FLAG_ENABLE_OEM_METADATA)
++    public void testQueryingOemMetadataInOrderByShouldReturnNonEmptyCursor() throws Exception {
++        String[] projection = new String[] {
++                ImageColumns._ID,
++                ImageColumns.DISPLAY_NAME
++        };
++
++        String[] sortOrders = new String[] {
++                MediaColumns.OEM_METADATA + " DESC",
++                "images." + MediaColumns.OEM_METADATA + " DESC",
++                "\"images\".\"" + MediaColumns.OEM_METADATA + "\" DESC",
++                "[" + MediaColumns.OEM_METADATA + "] DESC",
++                MediaColumns.OEM_METADATA + " ASC, " + ImageColumns._ID + " DESC"
++        };
++
++        String testFileName = "test" + System.nanoTime() + ".jpg";
++        final File downloads = Environment.getExternalStoragePublicDirectory(
++                Environment.DIRECTORY_DOWNLOADS);
++        File file = stage(R.raw.lg_g4_iso_800_jpg,
++                new File(downloads, testFileName));
++        Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
++
++        try {
++            for (String sortOrder : sortOrders) {
++                try (Cursor cursor = sContentResolver.query(testFileUri, projection,
++                        /* selection */ null, /* selectionArgs */ null, sortOrder)) {
++                    assertNotNull(cursor);
++                    // Should return non-empty results even if sorting by restricted column
++                    assertThat(cursor.getCount()).isEqualTo(1);
++                    int nameIndex = cursor.getColumnIndex(ImageColumns.DISPLAY_NAME);
++                    cursor.moveToFirst();
++                    // Assert name column accessed is non-null and valid
++                    assertTrue(cursor.getString(nameIndex).contains(testFileName));
++                }
++            }
++        } finally {
++            // Clean up
++            file.delete();
++        }
++    }
++
++    @Test
++    @RequiresFlagsEnabled(FLAG_ENABLE_OEM_METADATA)
++    public void testQueryingOemMetadataWithInvalidTablePrefixThrowsException() throws Exception {
++        String[] projection = new String[] {
++                ImageColumns._ID,
++                ImageColumns.DISPLAY_NAME
++        };
++
++        String[] invalidClauses = new String[] {
++                "main.images." + MediaColumns.OEM_METADATA,
++                "main.files." + MediaColumns.OEM_METADATA,
++                "files." + MediaColumns.OEM_METADATA,
++                "[files v]." + MediaColumns.OEM_METADATA
++        };
++
++        final File downloads = Environment.getExternalStoragePublicDirectory(
++                Environment.DIRECTORY_DOWNLOADS);
++        File file = stage(R.raw.lg_g4_iso_800_jpg,
++                new File(downloads, "test" + System.nanoTime() + ".jpg"));
++        Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
++
++        try {
++            for (String invalidClause : invalidClauses) {
++                assertThrows(IllegalArgumentException.class, () ->
++                        sContentResolver.query(testFileUri, projection,
++                                /* selection */ null, /* selectionArgs */ null,
++                                invalidClause + " DESC"));
++                assertThrows(IllegalArgumentException.class, () ->
++                        sContentResolver.query(testFileUri, projection,
++                                invalidClause + " IS NOT NULL", /* selectionArgs */ null,
++                                /* sortOrder */ null));
++            }
++        } finally {
++            // Clean up
++            file.delete();
++        }
++    }
++
++    @Test
++    @RequiresFlagsEnabled(FLAG_ENABLE_OEM_METADATA)
++    public void testQueryingOemMetadataInGroupByAndHavingShouldReturnEmptyCursor()
++            throws Exception {
++        String[] projection = new String[] {
++                ImageColumns._ID,
++                ImageColumns.DISPLAY_NAME
++        };
++        final File downloads = Environment.getExternalStoragePublicDirectory(
++                Environment.DIRECTORY_DOWNLOADS);
++        File file = stage(R.raw.lg_g4_iso_800_jpg,
++                new File(downloads, "test" + System.nanoTime() + ".jpg"));
++        Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
++
++        Bundle queryArgs = new Bundle();
++        queryArgs.putString(QUERY_ARG_SQL_GROUP_BY, MediaColumns.OEM_METADATA);
++        queryArgs.putString(QUERY_ARG_SQL_HAVING, MediaColumns.OEM_METADATA + " > '100'");
++        try (Cursor cursor = sContentResolver.query(testFileUri, projection, queryArgs,
++                /* cancellationSignal */ null)) {
++            assertNotNull(cursor);
++            // Should not return any results for non-self caller
++            assertThat(cursor.getCount()).isEqualTo(0);
++        } finally {
++            // Clean up
++            file.delete();
++        }
++    }
+ }
+-- 
+2.56.1
+

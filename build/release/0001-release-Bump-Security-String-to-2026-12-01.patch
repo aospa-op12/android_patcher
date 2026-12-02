@@ -1,0 +1,25 @@
+From fb10baf30457e84d252d447c9b4f1bd3c143a1fa Mon Sep 17 00:00:00 2001
+From: Sean Du <do4suki@gmail.com>
+Date: Thu, 3 Dec 2026 01:15:05 +0800
+Subject: [PATCH] release: Bump Security String to 2026-12-01
+
+Change-Id: I1feb333bacadb81723f8d64c311d9ccfc8061192
+Signed-off-by: Sean Du <do4suki@gmail.com>
+---
+ flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto b/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto
+index a4d969d..c7f578d 100644
+--- a/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto
++++ b/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto
+@@ -1,5 +1,5 @@
+ name: "RELEASE_PLATFORM_SECURITY_PATCH"
+ value: {
+-  string_value: "2026-11-05"
++  string_value: "2026-12-01"
+ }
+ 
+-- 
+2.56.1
+

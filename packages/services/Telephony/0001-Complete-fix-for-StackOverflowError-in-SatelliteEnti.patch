@@ -1,0 +1,85 @@
+From bba00d8295d4b90d8b17d872ccfb11d0d7eaf793 Mon Sep 17 00:00:00 2001
+From: Venkatesh Jamge <jamge@google.com>
+Date: Thu, 30 Jul 2026 10:58:28 +0000
+Subject: [PATCH] Complete fix for StackOverflowError in
+ SatelliteEntitlementController
+
+The previous patch left the initial queryEntitlementStatus network
+call outside the try-catch block, leaving the pre-auth trigger
+unprotected. This moves the call inside the try block to fully
+mitigate the StackOverflowError.
+
+Bug: 517377772
+Test: SatelliteEntitlementApiTest
+Flag: EXEMPT BUGFIX
+TAG=Manual:TRIVIAL
+
+Change-Id: Ibdc860e6aba3b54e23d2dcc6f0e9f2bb30c0154e
+(cherry picked from commit 81452e868e2991dfe014bd53dbcb291655227a0d)
+---
+ .../entitlement/SatelliteEntitlementApi.java  |  4 ++--
+ .../SatelliteEntitlementApiTest.java          | 23 +++++++++++++++++++
+ 2 files changed, 25 insertions(+), 2 deletions(-)
+
+diff --git a/src/com/android/phone/satellite/entitlement/SatelliteEntitlementApi.java b/src/com/android/phone/satellite/entitlement/SatelliteEntitlementApi.java
+index 2207036..f42cda3 100644
+--- a/src/com/android/phone/satellite/entitlement/SatelliteEntitlementApi.java
++++ b/src/com/android/phone/satellite/entitlement/SatelliteEntitlementApi.java
+@@ -75,9 +75,9 @@ public class SatelliteEntitlementApi {
+         requestBuilder.setConfigurationVersion(CONFIGURATION_VERSION);
+         ServiceEntitlementRequest request = requestBuilder.build();
+ 
+-        String response = queryEntitlementStatus(
+-                ServiceEntitlement.APP_SATELLITE_ENTITLEMENT, request);
+         try {
++            String response = queryEntitlementStatus(
++                ServiceEntitlement.APP_SATELLITE_ENTITLEMENT, request);
+             SatelliteEntitlementResponse satelliteEntitlementResponse =
+                     new SatelliteEntitlementResponse(response);
+             return new SatelliteEntitlementResult(
+diff --git a/tests/src/com/android/phone/satellite/entitlement/SatelliteEntitlementApiTest.java b/tests/src/com/android/phone/satellite/entitlement/SatelliteEntitlementApiTest.java
+index 8ea664b..160b91e 100644
+--- a/tests/src/com/android/phone/satellite/entitlement/SatelliteEntitlementApiTest.java
++++ b/tests/src/com/android/phone/satellite/entitlement/SatelliteEntitlementApiTest.java
+@@ -27,8 +27,10 @@ import static org.junit.Assert.assertTrue;
+ import static org.junit.Assert.fail;
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.ArgumentMatchers.anyInt;
++import static org.mockito.ArgumentMatchers.anyString;
+ import static org.mockito.ArgumentMatchers.eq;
+ import static org.mockito.Mockito.doReturn;
++import static org.mockito.Mockito.doThrow;
+ import static org.mockito.Mockito.verify;
+ 
+ import android.content.Context;
+@@ -215,6 +217,27 @@ public class SatelliteEntitlementApiTest {
+         }
+     }
+ 
++    @Test
++    public void testCheckEntitlementStatus_catchesStackOverflowError() throws Exception {
++        // Using mServiceEntitlement mock instead of creating a new one
++        doThrow(new StackOverflowError("Simulated unbounded recursion from org.json"))
++                .when(mServiceEntitlement)
++                .queryEntitlementStatus(anyString(), any());
++
++        // Execution & Assertion
++        try {
++            mSatelliteEntitlementAPI.checkEntitlementStatus();
++            fail("Expected ServiceEntitlementException was not thrown");
++        } catch (ServiceEntitlementException e) {
++            assertEquals(
++                    ServiceEntitlementException.ERROR_MALFORMED_HTTP_RESPONSE,
++                    e.getErrorCode());
++            assertTrue(
++                    "Cause should be StackOverflowError",
++                    e.getCause() instanceof StackOverflowError);
++        }
++    }
++
+     private String getDeeplyNestedJson(int depth) {
+         StringBuilder sb = new StringBuilder();
+         for (int i = 0; i < depth; i++) {
+-- 
+2.56.1
+
